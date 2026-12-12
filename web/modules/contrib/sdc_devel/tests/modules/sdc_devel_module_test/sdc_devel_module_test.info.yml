@@ -1,0 +1,9 @@
+name: 'SDC Devel test'
+type: module
+description: 'Provides some Twig override for tests.'
+package: Testing
+
+# Information added by Drupal.org packaging script on 2026-11-24
+version: '1.1.0'
+project: 'sdc_devel'
+datestamp: 1795547210

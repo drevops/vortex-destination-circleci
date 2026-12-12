@@ -1,0 +1,14 @@
+<div{{ attributes }}>
+{% if content %}{{ content }}{% endif %}
+{% for item in content %}{{ item }}{% endfor %}
+{% if content %}
+  {{ content }}
+{% endif %}
+{% if content %}<div>{{ content }}</div>{% endif %}
+{% if content %}{{ content }}{% else %}<hr>{% endif %}
+{% for item in content %}<div>{{ item }}</div>{% endfor %}
+{% for item in content %}{{ item }}{% else %}<hr>{% endfor %}
+{% for key, item in content %}{{ key }}{% endfor %}
+{% if items %}{{ items|join(', ') }}{% endif %}
+{% for item in items %}{{ item }}{% endfor %}
+</div>
