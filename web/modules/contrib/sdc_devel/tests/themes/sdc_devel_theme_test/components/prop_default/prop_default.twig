@@ -1,0 +1,6 @@
+{% set heading = heading|default('h2') %}
+<div{{ attributes.addClass('size-' ~ size) }}>
+  <span class="{{ color|default('primary') }}">{{ label|default('Label') }}</span>
+  {% if dismissible %}<button>Close</button>{% endif %}
+  {% if not hidden %}<{{ heading }}>Title</{{ heading }}>{% endif %}
+</div>
