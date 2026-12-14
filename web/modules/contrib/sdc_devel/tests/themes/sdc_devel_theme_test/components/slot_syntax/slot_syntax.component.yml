@@ -1,0 +1,17 @@
+name: Slot syntax
+description: Testing component for the simpler slot syntax rules.
+group: Testing
+tags:
+  - tests
+status: experimental
+slots:
+  content:
+    title: Content
+props:
+  type: object
+  properties:
+    items:
+      title: Items
+      type: array
+      items:
+        type: string
