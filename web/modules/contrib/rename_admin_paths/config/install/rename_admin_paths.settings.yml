@@ -1,0 +1,4 @@
+admin_path: false
+admin_path_value: 'backend'
+user_path: false
+user_path_value: 'member'
