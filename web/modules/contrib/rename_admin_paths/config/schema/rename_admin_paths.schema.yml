@@ -1,0 +1,26 @@
+rename_admin_paths.settings:
+  type: config_object
+  label: 'Module Settings'
+  constraints:
+    FullyValidatable: ~
+  mapping:
+    admin_path:
+      type: boolean
+      label: 'Admin Path Enabled'
+    admin_path_value:
+      type: string
+      label: 'Admin Path Value'
+      constraints:
+        NotBlank: {}
+        Regex:
+          pattern: '/^(?!(?:admin|user)$)[A-Za-z0-9_-]+$/i'
+    user_path:
+      type: boolean
+      label: 'User Path Enabled'
+    user_path_value:
+      type: string
+      label: 'User Path Value'
+      constraints:
+        NotBlank: {}
+        Regex:
+          pattern: '/^(?!(?:admin|user)$)[A-Za-z0-9_-]+$/i'
