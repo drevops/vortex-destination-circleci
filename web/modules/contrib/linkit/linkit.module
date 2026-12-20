@@ -1,0 +1,27 @@
+<?php
+
+/**
+ * @file
+ * Linkit hook implementations.
+ */
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\linkit\Hook\LinkitHooks;
+
+/**
+ * Implements hook_help().
+ */
+#[LegacyHook]
+function linkit_help($route_name, RouteMatchInterface $route_match) {
+  return \Drupal::service(LinkitHooks::class)->help($route_name, $route_match);
+}
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ */
+#[LegacyHook]
+function linkit_form_editor_link_dialog_alter(&$form, FormStateInterface $form_state, $form_id) {
+  \Drupal::service(LinkitHooks::class)->formEditorLinkDialogAlter($form, $form_state, $form_id);
+}
