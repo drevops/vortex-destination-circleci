@@ -1,0 +1,6 @@
+/composer.phar
+/composer.lock
+/vendor/
+/coverage/
+/clover.xml
+.phpunit.result.cache
