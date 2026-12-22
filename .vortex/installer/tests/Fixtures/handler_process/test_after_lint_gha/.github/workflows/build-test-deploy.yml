@@ -1,9 +1,0 @@
-@@ -295,7 +295,7 @@
- 
-   build:
-     runs-on: ubuntu-__VERSION__
--    needs: database
-+    needs: [database, lint]
-     if: *should-run
- 
-     permissions:

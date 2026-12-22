@@ -1,0 +1,7 @@
+services:
+  plugin.manager.reroute_email_handler:
+    class: Drupal\reroute_email\RerouteEmailHandlerPluginManager
+    arguments: ['@container.namespaces', '@cache.discovery', '@module_handler', '@config.factory']
+  Drupal\reroute_email\RerouteEmailHandlerPluginManager: '@plugin.manager.reroute_email_handler'
+  Drupal\reroute_email\Hook\RerouteEmailHooks:
+    autowire: true
