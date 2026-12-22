@@ -1,9 +1,0 @@
-@@ -297,7 +297,7 @@
- 
-   build:
-     runs-on: ubuntu-__VERSION__
--    needs: fetch-database
-+    needs: [fetch-database, lint]
-     if: *should-run
- 
-     permissions:

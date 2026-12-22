@@ -1,0 +1,71 @@
+<?php
+
+/**
+ * @file
+ * Add customizations to reroute_email_symfony_mailer module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\mailer_policy\EmailAdjusterBase;
+use Drupal\mailer_policy\PolicyHelperInterface;
+use Drupal\reroute_email_symfony_mailer\Component\RerouteEmailMailerInterface;
+
+/**
+ * Implements hook_form_FORM_ID_alter().
+ *
+ * @phpstan-param array<string, mixed> $form
+ */
+function reroute_email_symfony_mailer_form_reroute_email_test_email_form_alter(array &$form, FormStateInterface $form_state, string $form_id): void {
+  // Add a display of the mail policy for the test email form.
+  $form['mailer_policy'] = \Drupal::service(PolicyHelperInterface::class)->renderPolicy('reroute_email');
+
+  // Reset the submit handler for sending email via symfony_mailer.
+  $form['submit']['#submit'] = ['_reroute_email_symfony_mailer_test_email_form_submit'];
+}
+
+/**
+ * Submit handler for reroute_email_test_email_form.
+ *
+ * @param array<string, mixed> $form
+ *   An associative array containing the structure of the form.
+ * @param \Drupal\Core\Form\FormStateInterface $form_state
+ *   The current state of the form.
+ */
+function _reroute_email_symfony_mailer_test_email_form_submit(array &$form, FormStateInterface $form_state): void {
+  $params = $form_state->getValues();
+
+  // Send email with symfony_mailer.
+  /** @var \Drupal\reroute_email_symfony_mailer\Component\RerouteEmailMailerInterface $mailer */
+  $mailer = \Drupal::service(RerouteEmailMailerInterface::class);
+  $result = $mailer->sendTestEmail($params);
+
+  \Drupal::messenger()->addMessage(t('Test email submitted for delivery from test form.'));
+  if (!$result) {
+    \Drupal::messenger()->addError(t('An error occurred while sending the test email.'));
+  }
+}
+
+/**
+ * Implements hook_mailer_adjuster_info_alter().
+ *
+ * @phpstan-param array<string, array<string, mixed>> $mailer_adjusters
+ */
+function reroute_email_symfony_mailer_mailer_adjuster_info_alter(array &$mailer_adjusters): void {
+  // The adjuster is not discovered with an incompatible version of Symfony
+  // Mailer. Adding the weight would create a definition without a class.
+  if (!isset($mailer_adjusters['reroute_email'])) {
+    return;
+  }
+
+  // Run the adjuster after all the others, in every phase. The weight of an
+  // adjuster is either an integer or an array keyed by the phase.
+  $weights = [EmailAdjusterBase::DEFAULT_WEIGHT];
+  foreach ($mailer_adjusters as $id => $definition) {
+    if ($id !== 'reroute_email') {
+      array_push($weights, ...array_values((array) ($definition['weight'] ?? EmailAdjusterBase::DEFAULT_WEIGHT)));
+    }
+  }
+  $mailer_adjusters['reroute_email']['weight'] = max($weights) + 100;
+}
