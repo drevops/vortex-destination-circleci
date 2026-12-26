@@ -10,7 +10,8 @@
 # not touched.
 #
 # In a 'vendor/' that Composer has already installed, only the missing tooling
-# package and its binaries are added.
+# package and its 'vortex-*' scripts are added. The 'vortex' application needs the
+# project's autoloader to include the package, so Composer has to install it.
 #
 # Idempotent: exits early if the package, its binaries and the autoloader exist.
 #
@@ -153,10 +154,12 @@ mv vendor-temp/vendor/bin vendor-temp/bin
 if [ -f vendor/composer/installed.json ]; then
   # Composer manages this 'vendor/', so its libraries and autoloader stay as is.
   mv vendor-temp/vendor/drevops/vortex-tooling vendor/drevops/
+  rm -f vendor-temp/bin/vortex
 else
   # Without 'installed.json' Composer treats every package as not installed, so
   # 'composer install' replaces all of them.
   rm -f vendor-temp/vendor/composer/installed.json
+  rm -f vendor/bin/vortex vendor/bin/vortex-*
   cp -R vendor-temp/vendor/. vendor/
 fi
 
