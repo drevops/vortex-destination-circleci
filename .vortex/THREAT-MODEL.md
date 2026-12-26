@@ -141,7 +141,7 @@ None stated by the owners.
     `.env.local`, CI or hosting still reaches them. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::execute()`
     and `VortexCommand::runScript()`.
-  - I23 An FTP login is sent only over an encrypted connection, unless the `TLS`
+  - I24 An FTP login is sent only over an encrypted connection, unless the `TLS`
     setting of the place is `0`. Enforced:
     `.vortex/tooling/src/FtpClient.php` `FtpClient::getOptions()`, and
     `.vortex/tooling/src/Command/PullDbFtpCommand.php`
