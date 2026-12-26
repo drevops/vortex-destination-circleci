@@ -115,6 +115,21 @@ class CopyWriterTest extends UnitTestCase {
     $this->assertSame(self::SANITIZED, (string) Copy::findPulledLast($this->dir, 'db'));
   }
 
+  public function testPullsInSameSecondKeepTheirOrder(): void {
+    $this->mockTime(strtotime('2026-12-25 02:00:00 UTC'));
+    $names = [self::RAW, 'db.prod.raw.20261220-020000.sql', 'db.prod.raw.20261221-020000.sql'];
+
+    foreach ($names as $name) {
+      CopyWriter::savePulled($this->dir . '/' . $name, fn(string $temporary): int|false => file_put_contents($temporary, 'data'));
+      $this->assertSame($name, (string) Copy::findPulledLast($this->dir, 'db'));
+    }
+
+    foreach ($names as $name) {
+      CopyWriter::markPulled($this->dir . '/' . $name);
+      $this->assertSame($name, (string) Copy::findPulledLast($this->dir, 'db'));
+    }
+  }
+
   public function testMarkPulledMissing(): void {
     $this->expectException(\RuntimeException::class);
     $this->expectExceptionMessage('Unable to set the date of');

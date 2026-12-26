@@ -138,10 +138,22 @@ class CopyWriter {
    *   The date as a Unix timestamp.
    */
   protected static function getPullDate(string $path): int {
-    $now = time();
+    $copy = Copy::parse(basename($path));
+    $date = time();
+
+    if (!$copy instanceof Copy) {
+      return $date;
+    }
+
+    $last = Copy::findPulledLast(dirname($path), $copy->dataset);
+
+    // File dates have whole seconds, so 2 pulls can happen in the same one.
+    if ($last instanceof Copy) {
+      $date = max($date, (int) filemtime(dirname($path) . '/' . $last) + 1);
+    }
 
     // A copy with the time in its name as its file date counts as an export.
-    return Copy::parse(basename($path))?->time->getTimestamp() === $now ? $now + 1 : $now;
+    return $copy->time->getTimestamp() === $date ? $date + 1 : $date;
   }
 
   /**
