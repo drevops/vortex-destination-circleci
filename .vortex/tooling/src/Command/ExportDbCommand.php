@@ -288,13 +288,32 @@ class ExportDbCommand extends VortexCommand {
    */
   protected function save(\Closure $write): void {
     CopyWriter::saveExport($this->path, function (string $path) use ($write): void {
-      // Real data is only for its owner, from the first byte.
-      if (!$this->sanitize && (!@touch($path) || !chmod($path, 0600))) {
-        throw new \RuntimeException(sprintf('Unable to write to %s.', dirname($path)));
+      if (!$this->sanitize) {
+        $this->createPrivateFile($path);
       }
 
       $write($path);
     });
+  }
+
+  /**
+   * Creates an empty file that only its owner can read.
+   *
+   * @param string $path
+   *   The path.
+   */
+  protected function createPrivateFile(string $path): void {
+    // A later chmod() would not close a file that was opened before it.
+    $umask = umask(0077);
+
+    try {
+      if (!@touch($path)) {
+        throw new \RuntimeException(sprintf('Unable to write to %s.', dirname($path)));
+      }
+    }
+    finally {
+      umask($umask);
+    }
   }
 
   /**
