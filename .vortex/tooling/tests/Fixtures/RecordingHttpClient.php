@@ -54,4 +54,17 @@ class RecordingHttpClient extends HttpClient {
     return $response;
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function downloadPublic(string $url, string $path, int $max_bytes): HttpResponse {
+    $response = $this->request('GET', $url);
+
+    if ($response->isOk()) {
+      file_put_contents($path, $response->body);
+    }
+
+    return $response;
+  }
+
 }

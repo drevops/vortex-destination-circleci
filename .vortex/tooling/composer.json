@@ -77,8 +77,7 @@
         "src/vortex-show-variables",
         "src/vortex-ssh-known-hosts",
         "src/vortex-storybook",
-        "src/vortex-task",
-        "src/vortex-update"
+        "src/vortex-task"
     ],
     "config": {
         "allow-plugins": {

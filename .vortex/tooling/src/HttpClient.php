@@ -20,6 +20,11 @@ class HttpClient {
   const FETCH_TIMEOUT = 300;
 
   /**
+   * Seconds to wait for a public download to finish.
+   */
+  const DOWNLOAD_TIMEOUT = 600;
+
+  /**
    * Sends a request.
    *
    * A redirect is returned as the response, because curl repeats custom
@@ -90,6 +95,51 @@ class HttpClient {
    */
   public function download(string $url, string $path, array $headers = []): HttpResponse {
     return Curl::run($url, [CURLOPT_FOLLOWLOCATION => FALSE, CURLOPT_HTTPHEADER => $headers] + Curl::LONG_TRANSFER, $path);
+  }
+
+  /**
+   * Downloads a public file, and follows redirects.
+   *
+   * No headers can be given, so a redirect cannot disclose any.
+   *
+   * @param string $url
+   *   The URL.
+   * @param string $path
+   *   Path to save the file to. The file is removed if the download fails.
+   * @param int $max_bytes
+   *   The largest size to accept.
+   *
+   * @return \DrevOps\VortexTooling\HttpResponse
+   *   The response. It has a body only when the download failed.
+   */
+  public function downloadPublic(string $url, string $path, int $max_bytes): HttpResponse {
+    $is_too_large = FALSE;
+
+    $response = Curl::run($url, [
+      CURLOPT_CONNECTTIMEOUT => self::TIMEOUT,
+      CURLOPT_FOLLOWLOCATION => TRUE,
+      CURLOPT_MAXREDIRS => 5,
+      CURLOPT_NOPROGRESS => FALSE,
+      CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+      CURLOPT_REDIR_PROTOCOLS => str_starts_with(strtolower($url), 'https:') ? CURLPROTO_HTTPS : CURLPROTO_HTTP | CURLPROTO_HTTPS,
+      CURLOPT_TIMEOUT => self::DOWNLOAD_TIMEOUT,
+      // A result other than 0 stops the transfer.
+      CURLOPT_XFERINFOFUNCTION => static function (mixed $handle, int $expected, int $received) use ($max_bytes, &$is_too_large): int {
+        $is_too_large = max($expected, $received) > $max_bytes;
+
+        return (int) $is_too_large;
+      },
+    ], $path);
+
+    if ($is_too_large) {
+      $response = new HttpResponse($response->status, error: sprintf('The file is larger than %d bytes', $max_bytes));
+    }
+
+    if (!$response->isOk()) {
+      unlink($path);
+    }
+
+    return $response;
   }
 
   /**

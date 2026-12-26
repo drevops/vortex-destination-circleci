@@ -231,6 +231,7 @@ abstract class VortexCommand extends Command {
     if ($is_dry_run) {
       $this->printDetails($decision, $facts);
       $this->printSteps();
+      $this->preview();
       $output->writeln(sprintf('Dry run: nothing was changed. The approval level is "%s".', $decision->level->value));
 
       return self::SUCCESS;
@@ -244,8 +245,7 @@ abstract class VortexCommand extends Command {
       $this->printSteps();
     }
 
-    $approval = new Approval($output, $this->hasTerminal(), $this->isApproved, $this->correctionDelay);
-    $refusal = $approval->request($decision->level, $facts->environment);
+    $refusal = $this->requestApproval($decision, $facts);
 
     if ($refusal !== NULL) {
       return $this->fail($refusal);
@@ -316,6 +316,30 @@ abstract class VortexCommand extends Command {
     $this->checkLevel($decision);
 
     return [];
+  }
+
+  /**
+   * Shows more about a dry run than its steps.
+   *
+   * It must not change anything.
+   */
+  protected function preview(): void {}
+
+  /**
+   * Waits for the approval that the decision needs.
+   *
+   * @param \DrevOps\VortexTooling\Decision\Decision $decision
+   *   The decision.
+   * @param \DrevOps\VortexTooling\Decision\Facts $facts
+   *   The facts.
+   *
+   * @return string|null
+   *   Why the command must not run, or NULL if it may.
+   */
+  protected function requestApproval(Decision $decision, Facts $facts): ?string {
+    $approval = new Approval($this->output, $this->hasTerminal(), $this->isApproved, $this->correctionDelay);
+
+    return $approval->request($decision->level, $facts->environment);
   }
 
   /**

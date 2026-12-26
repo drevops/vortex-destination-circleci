@@ -407,10 +407,10 @@ commands:
     cmd: |
       ./vendor/bin/vortex-ssh-known-hosts "$@"
 
-  update-vortex:
-    usage: Update project from the Vortex template repository.
+  upgrade-vortex:
+    usage: Move the project to a newer version of Vortex. Pass --to=<version> for a specific one.
     cmd: |
-      ./vendor/bin/vortex-update "$@"
+      ./vendor/bin/vortex upgrade "$@"
 
   local:
     usage: Custom local commands. See `ahoy local help`.

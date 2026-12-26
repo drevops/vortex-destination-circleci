@@ -189,6 +189,17 @@ trait SutTrait {
   }
 
   /**
+   * Install the libraries of the tooling package copied into the SUT.
+   *
+   * The 'vortex' application needs them, unlike the 'vortex-*' scripts.
+   */
+  protected function installToolingLibraries(): void {
+    $vendor = static::locationsSut() . '/vendor';
+    $this->cmd('composer --working-dir=' . escapeshellarg($vendor . '/drevops/vortex-tooling') . ' install --no-dev --no-interaction --no-progress', tio: 300, ito: 300);
+    File::dump($vendor . '/autoload.php', "<?php\n\nreturn require __DIR__ . '/drevops/vortex-tooling/vendor/autoload.php';\n");
+  }
+
+  /**
    * Link the tooling package's Composer 'bin' entries into 'vendor/bin/'.
    *
    * The package is copied into 'vendor/' directly, bypassing Composer, so the
