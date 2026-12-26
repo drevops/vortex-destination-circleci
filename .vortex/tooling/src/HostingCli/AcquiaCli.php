@@ -112,6 +112,8 @@ class AcquiaCli extends HostingCli {
   /**
    * Finds an application that the login can reach.
    *
+   * A UUID or a hosting ID comes before a name, which is free text.
+   *
    * @param string $name
    *   Name, UUID or hosting ID of the application, such as 'prod:mysite', or
    *   the hosting ID without its realm. Upper and lower case are the same.
@@ -120,23 +122,42 @@ class AcquiaCli extends HostingCli {
    *   The UUID.
    */
   public function findApplication(string $name): string {
+    $name = strtolower($name);
     $labels = [];
+    $by_id = [];
+    $by_name = [];
 
     foreach ($this->list('api:applications:list') as $application) {
       $hosting = is_array($application['hosting'] ?? NULL) ? $application['hosting']['id'] ?? '' : '';
       $hosting = is_string($hosting) ? $hosting : '';
       $uuid = is_string($application['uuid'] ?? NULL) ? $application['uuid'] : '';
       $label = is_string($application['name'] ?? NULL) ? $application['name'] : '';
-      $known = array_map(strtolower(...), [$uuid, $label, $hosting, (string) preg_replace('/^.*:/', '', $hosting)]);
 
-      if ($uuid !== '' && in_array(strtolower($name), $known, TRUE)) {
-        return $uuid;
+      if ($uuid === '') {
+        continue;
       }
 
-      $labels[] = sprintf('%s (%s)', $label, $hosting === '' ? $uuid : $hosting);
+      $labels[$uuid] = sprintf('%s (%s)', $label, $hosting === '' ? $uuid : $hosting);
+
+      if (in_array($name, [strtolower($uuid), strtolower($hosting)], TRUE)) {
+        $by_id[] = $uuid;
+      }
+      elseif (in_array($name, [strtolower($label), strtolower((string) preg_replace('/^.*:/', '', $hosting))], TRUE)) {
+        $by_name[] = $uuid;
+      }
     }
 
-    throw new \RuntimeException(sprintf('Acquia has no application "%s" that this login can reach. It can reach: %s.', $name, $labels === [] ? 'none' : implode(', ', $labels)));
+    $matches = $by_id === [] ? $by_name : $by_id;
+
+    if ($matches === []) {
+      throw new \RuntimeException(sprintf('Acquia has no application "%s" that this login can reach. It can reach: %s.', $name, $labels === [] ? 'none' : implode(', ', $labels)));
+    }
+
+    if (count($matches) > 1) {
+      throw new \RuntimeException(sprintf('Several Acquia applications match "%s": %s. Set VORTEX_HOSTING_ACQUIA_APP_NAME to the ID in brackets.', $name, implode(', ', array_intersect_key($labels, array_flip($matches)))));
+    }
+
+    return $matches[0];
   }
 
   /**

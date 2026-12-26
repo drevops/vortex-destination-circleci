@@ -48,7 +48,12 @@ readonly class HostingEnvironment {
     public string $branch,
     public array $variables,
     public string $type = '',
-  ) {}
+  ) {
+    // A terminal runs control characters, so a name could hide other output.
+    if (preg_match('/[[:cntrl:]]/', $name . $branch) === 1) {
+      throw new \UnexpectedValueException('The hosting gave an environment with control characters in its name or branch.');
+    }
+  }
 
   /**
    * Creates a copy with the detected type.

@@ -75,6 +75,21 @@ class AcquiaCliTest extends HostingCliTestCase {
     ];
   }
 
+  public function testFindApplicationPrefersId(): void {
+    $this->createFakeCli('bin/acli', [['uuid' => 'uuid-1', 'name' => 'prod:mysite'], ...self::APPLICATIONS]);
+
+    $this->assertSame('uuid-2', $this->createCli()->findApplication('prod:mysite'));
+  }
+
+  public function testSeveralApplications(): void {
+    $this->createFakeCli('bin/acli', [['uuid' => 'uuid-3', 'name' => 'mysite'], ...self::APPLICATIONS]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Several Acquia applications match "mysite": mysite (uuid-3), My Site (prod:mysite). Set VORTEX_HOSTING_ACQUIA_APP_NAME to the ID in brackets.');
+
+    $this->createCli()->findApplication('mysite');
+  }
+
   #[DataProvider('dataProviderApplicationNotFound')]
   public function testApplicationNotFound(array $applications, string $expected): void {
     $this->createFakeCli('bin/acli', $applications);
@@ -101,6 +116,23 @@ class AcquiaCliTest extends HostingCliTestCase {
     $this->assertSame(['1-a', '2-a'], array_column($environments, 'id'));
     $this->assertSame(['develop', ''], array_column($environments, 'branch'));
     $this->assertSame([['AH_SITE_ENVIRONMENT' => 'dev'], ['AH_SITE_ENVIRONMENT' => 'ode1']], array_column($environments, 'variables'));
+  }
+
+  #[DataProvider('dataProviderControlCharacters')]
+  public function testControlCharacters(string $name, string $branch): void {
+    $this->createFakeCli('bin/acli', [['id' => '1-a', 'name' => $name, 'vcs' => ['path' => $branch]]]);
+
+    $this->expectException(\UnexpectedValueException::class);
+    $this->expectExceptionMessage('The hosting gave an environment with control characters in its name or branch.');
+
+    $this->createCli()->listEnvironments('uuid-2');
+  }
+
+  public static function dataProviderControlCharacters(): array {
+    return [
+      'escape sequence in a name' => ["dev\033[2K", 'develop'],
+      'new line in a branch' => ['dev', "develop\nprod"],
+    ];
   }
 
   public function testListEnvironmentsWithoutName(): void {
