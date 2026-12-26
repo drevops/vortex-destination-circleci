@@ -129,7 +129,7 @@ None stated by the owners.
     checksum matches the one that its release publishes. This does not detect a
     release whose file and checksum were both replaced. Enforced:
     `.vortex/tooling/src/ToolDownloader.php` `ToolDownloader::download()`.
-  - I25 A database dump cannot run shell commands or read the client's files:
+  - I26 A database dump cannot run shell commands or read the client's files:
     the client loads it with `--binary-mode` and `--local-infile=0`, and a
     client without `--binary-mode` is refused before the tables are dropped.
     Enforced:
