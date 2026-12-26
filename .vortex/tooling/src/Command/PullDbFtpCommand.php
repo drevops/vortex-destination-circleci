@@ -21,8 +21,8 @@ class PullDbFtpCommand extends PullDbPlaceCommand {
     $problems = parent::usePlace($place, $is_named);
     $tls = $place->get('TLS');
 
-    // Any other value would send the password without encryption.
-    if (!in_array($tls, ['0', '1', ''], TRUE)) {
+    // Any other value, an empty one included, would turn encryption off.
+    if (!in_array($tls, ['0', '1'], TRUE)) {
       $problems[] = sprintf('%s must be 0 or 1, but it is "%s".', $place->settingVariable('TLS'), $tls);
     }
 

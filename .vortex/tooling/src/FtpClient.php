@@ -10,6 +10,11 @@ namespace DrevOps\VortexTooling;
 class FtpClient {
 
   /**
+   * Seconds that a list can take.
+   */
+  const LIST_TIMEOUT = 60;
+
+  /**
    * Constructs the client.
    *
    * @param string $host
@@ -44,7 +49,8 @@ class FtpClient {
    */
   public function listNames(string $dir): array {
     $path = trim($dir, '/');
-    $response = Curl::run($this->buildUrl($path === '' ? '' : $path . '/'), [CURLOPT_DIRLISTONLY => TRUE] + $this->getOptions());
+    $options = [CURLOPT_DIRLISTONLY => TRUE, CURLOPT_TIMEOUT => self::LIST_TIMEOUT] + $this->getOptions();
+    $response = Curl::run($this->buildUrl($path === '' ? '' : $path . '/'), $options);
 
     if (!$response->isOk()) {
       throw new \RuntimeException(sprintf('Unable to list the directory "%s" on %s: FTP status %s.', $path, $this->host, $response->describe()));

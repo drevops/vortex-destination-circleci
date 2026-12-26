@@ -203,6 +203,11 @@ class PullDbCommandTest extends CommandTestCase {
         [],
         ['VORTEX_DB_DEPOT_FTP_TLS must be 0 or 1, but it is "yes".'],
       ],
+      'empty TLS' => [
+        ['VORTEX_DB_DEPOT' => 'ftp', 'VORTEX_DB_DEPOT_FTP_HOST' => 'localhost', 'VORTEX_DB_DEPOT_FTP_USER' => 'user', 'VORTEX_DB_DEPOT_FTP_PASS' => 'pass', 'VORTEX_DB_DEPOT_FTP_TLS' => ''],
+        [],
+        ['VORTEX_DB_DEPOT_FTP_TLS must be 0 or 1, but it is "".'],
+      ],
     ];
   }
 

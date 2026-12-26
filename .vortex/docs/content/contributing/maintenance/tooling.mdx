@@ -366,7 +366,7 @@ To let `vortex pull db` use a depot of another provider:
 1. Create a class in `src/Command/` that extends `PullDbPlaceCommand`.
 2. Return the names in the depot from `listNames()`, and save 1 of them in
    `download()`. Throw an exception when either fails. The base class picks
-   the copy, checks its age and saves it.
+   the copy, checks its age, and saves it.
 3. Add the class to the constructor of `src/Command/PullDbCommand.php`.
 4. Add its tests to `tests/Unit/Command/PullDbCommandTest.php`.
 
