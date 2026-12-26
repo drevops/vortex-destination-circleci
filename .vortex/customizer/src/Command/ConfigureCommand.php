@@ -8,9 +8,12 @@ use DrevOps\PhpTui\Answers\Answers;
 use DrevOps\PhpTui\Tui as Engine;
 use DrevOps\VortexCustomizer\Form\VortexForm;
 use DrevOps\VortexCustomizer\Process\Processor;
+use DrevOps\VortexCustomizer\Prompts\Handlers\Webroot;
 use DrevOps\VortexCustomizer\Task\Task;
 use DrevOps\VortexCustomizer\Utils\Config;
+use DrevOps\VortexCustomizer\Utils\File;
 use DrevOps\VortexCustomizer\Utils\OptionsResolver;
+use DrevOps\VortexCustomizer\Utils\Project;
 use DrevOps\VortexCustomizer\Utils\Tui;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -20,8 +23,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Configure command.
  *
- * Reconfigures an existing project in place, without downloading a template.
- * Answers are pre-filled from the project, and written back to it on --apply.
+ * Changes a project, or a template that is not customized yet, in place and
+ * without a download. Answers are pre-filled from an existing project.
  *
  * @package DrevOps\VortexCustomizer\Command
  */
@@ -29,12 +32,11 @@ class ConfigureCommand extends Command {
 
   use AgentSurfaceTrait;
   use DestinationAwareTrait;
+  use WriteApprovalTrait;
 
   const OPTION_NO_INTERACTION = 'no-interaction';
 
   const OPTION_CONFIG = 'config';
-
-  const OPTION_APPLY = 'apply';
 
   /**
    * Defines default command name.
@@ -48,29 +50,30 @@ class ConfigureCommand extends Command {
    */
   protected function configure(): void {
     $this->setName('configure');
-    $this->setDescription('Reconfigure an existing project in place.');
+    $this->setDescription('Configure a project in place, without downloading a template.');
     $this->setHelp(<<<EOF
-  <info>Collect answers for the current directory and print them without changing anything:</info>
+  <info>Ask the questions, show the answers and write them to the project:</info>
   php customizer.phar configure
 
-  <info>Collect answers and write them to the project:</info>
-  php customizer.phar configure --apply
+  <info>Read the answers without changing anything:</info>
+  php customizer.phar configure --no-interaction --dry-run
 
-  <info>Reconfigure another directory without asking any question:</info>
-  php customizer.phar configure --no-interaction --apply --destination=path/to/project
+  <info>Answer up front and write the result without asking:</info>
+  php customizer.phar configure --yes --prompts='{"name":"My Project"}'
 
-  <info>Answer up front and write the result:</info>
-  php customizer.phar configure --apply --prompts='{"name":"My Project"}'
+  <info>Configure a project in another directory:</info>
+  php customizer.phar configure --destination=path/to/project
 
-  Answers are pre-filled from the existing project. No template is downloaded,
+  Answers are pre-filled from an existing project. No template is downloaded,
   so the project is both the source the answers are read from and the tree they
-  are written to.
+  are written to. A copy of the template that is not customized yet starts with
+  the default answers.
 EOF
     );
     $this->addDestinationOption();
     $this->addOption(static::OPTION_NO_INTERACTION, 'n', InputOption::VALUE_NONE, 'Do not ask any interactive question.');
     $this->addOption(static::OPTION_CONFIG, 'c', InputOption::VALUE_REQUIRED, 'A JSON string with options or a path to a JSON file.');
-    $this->addOption(static::OPTION_APPLY, 'a', InputOption::VALUE_NONE, 'Write the collected answers to the project.');
+    $this->addWriteApprovalOptions();
     $this->addAgentSurfaceOptions();
   }
 
@@ -91,9 +94,7 @@ EOF
 
     Tui::init($output);
 
-    // Declared up front so the reporting below cannot depend on how far the
-    // block underneath got before an exception.
-    $apply = FALSE;
+    $is_dry_run = $this->isDryRun($input);
     $interactive = FALSE;
 
     try {
@@ -102,30 +103,27 @@ EOF
 
       Tui::init($output, $interactive);
 
-      $apply = (bool) $input->getOption(static::OPTION_APPLY);
+      if (!$is_dry_run) {
+        $this->assertConfigurable($config);
 
-      if ($apply) {
-        $this->assertVortexProject($config);
+        if (!$interactive && !$input->getOption(static::OPTION_YES)) {
+          throw new \RuntimeException('Nobody can approve the changes. Use --yes to write the answers, or --dry-run to read them.');
+        }
       }
 
       $tui = new Engine(VortexForm::create($config), [VortexForm::HANDLER_NAMESPACE]);
-      $answers = $tui->run($this->promptsOption($input), (string) $this->getApplication()?->getVersion(), (string) $config->getDst(), $interactive, TRUE);
+      $answers = $tui->run($this->promptsOption($input), (string) $this->getApplication()?->getVersion(), (string) $config->getDst(), $interactive, $config->isVortexProject());
 
-      if ($apply) {
-        if ($interactive) {
-          Tui::box($answers->toSummary(), 'Configuration summary');
+      if ($interactive) {
+        Tui::box($answers->toSummary(), 'Configuration summary');
+      }
 
-          if (!Tui::confirm('Apply the answers to the project?', TRUE, sprintf('These answers will be written to the project directory "%s"', $config->getDst()))) {
-            Tui::info('Aborting. No files were changed.');
-
-            return Command::SUCCESS;
-          }
+      if (!$is_dry_run) {
+        if (!$this->isWriteApproved($input, (string) $config->getDst(), $interactive)) {
+          return static::EXIT_CANCELLED;
         }
 
         $this->apply($answers, $tui, $config, $interactive);
-      }
-      elseif ($interactive) {
-        Tui::box($answers->toSummary(), 'Configuration summary');
       }
     }
     catch (\Exception $exception) {
@@ -136,7 +134,7 @@ EOF
     }
 
     if ($interactive) {
-      $this->footer($apply);
+      $this->footer(!$is_dry_run);
     }
     else {
       // The answers are this command's data output: a scripted caller reads
@@ -179,23 +177,23 @@ EOF
   }
 
   /**
-   * Refuse to write to a directory that does not hold a Vortex project.
+   * Refuse to write to a directory that holds neither a project nor a template.
    *
-   * Applying answers rewrites files in place, so the target is confirmed as a
-   * Vortex project before anything is written.
+   * Applying answers rewrites files in place, so the target is checked before
+   * anything is written.
    *
    * @param \DrevOps\VortexCustomizer\Utils\Config $config
    *   The resolved configuration.
    *
    * @throws \RuntimeException
-   *   When the destination is not a Vortex project.
+   *   When the destination has nothing to configure.
    */
-  protected function assertVortexProject(Config $config): void {
-    if ($config->isVortexProject()) {
+  protected function assertConfigurable(Config $config): void {
+    if ($config->isVortexProject() || Project::isTemplate((string) $config->getDst())) {
       return;
     }
 
-    throw new \RuntimeException(sprintf('"%s" is not a Vortex project, so there is nothing to reconfigure. Install Vortex into it first.', $config->getDst()));
+    throw new \RuntimeException(sprintf('"%s" is not a Vortex project, so there is nothing to configure. Install Vortex into it first.', $config->getDst()));
   }
 
   /**
@@ -211,7 +209,18 @@ EOF
    *   Whether a person is watching.
    */
   protected function apply(Answers $answers, Engine $tui, Config $config, bool $interactive): void {
-    $action = fn() => (new Processor())->apply($answers, $tui->registry(), $config, VortexForm::PROCESSORS, VortexForm::WEIGHTS);
+    $webroot = $answers->values[Webroot::id()] ?? NULL;
+
+    $action = function () use ($answers, $tui, $config, $webroot): void {
+      File::protectGenerated((string) $config->getDst(), array_values(array_unique([Webroot::WEB, is_string($webroot) ? $webroot : Webroot::WEB])));
+
+      try {
+        (new Processor())->apply($answers, $tui->registry(), $config, VortexForm::PROCESSORS, VortexForm::WEIGHTS);
+      }
+      finally {
+        File::protectGenerated(NULL);
+      }
+    };
 
     if (!$interactive) {
       $action();
@@ -234,7 +243,7 @@ EOF
    */
   protected function footer(bool $applied): void {
     if (!$applied) {
-      Tui::box('No files were changed. Re-run with --apply to write these answers to the project.', 'Finished collecting answers');
+      Tui::box('No files were changed. Run again without --dry-run to write these answers to the project.', 'Finished collecting answers');
 
       return;
     }

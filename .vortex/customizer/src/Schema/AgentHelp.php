@@ -29,8 +29,8 @@ projects from the Vortex template. This guide explains how to use it programmati
 - `install`: download the template and write a new project.
 - `update`: update an existing project to a template version, re-applying the
   answers discovered from it. `--to` names the target version.
-- `configure`: reconfigure an existing project in place, without downloading a
-  template. Collects answers; writes them only with `--apply`.
+- `configure`: configure a project in place, without downloading a template.
+  Works on an existing project and on an uncustomized copy of the template.
 
 Running the customizer with no verb resolves by the state of the target
 directory: an existing Vortex project is reconfigured, anything else gets a
@@ -75,10 +75,10 @@ php customizer.phar install --no-interaction --prompts='<json>' --destination=./
 php customizer.phar update --no-interaction --to=1.2.3 --destination=./my-project
 
 # Read the answers of an existing project without changing it
-php customizer.phar configure --no-interaction --destination=./my-project
+php customizer.phar configure --no-interaction --dry-run --destination=./my-project
 
 # Reconfigure an existing project in place
-php customizer.phar configure --no-interaction --apply --prompts='<json>' --destination=./my-project
+php customizer.phar configure --no-interaction --yes --prompts='<json>' --destination=./my-project
 ```
 
 ## Options
@@ -92,8 +92,10 @@ php customizer.phar configure --no-interaction --apply --prompts='<json>' --dest
   `--prompts` use discovered or default values. Closing guidance is suppressed,
   so stdout carries only the command's own output.
 - `--to`: `update` only. The template version to update to.
-- `--apply` (`-a`): `configure` only. Write the collected answers to the
-  project. Without it nothing on disk changes.
+- `--dry-run`: `update` and `configure` only. Show the answers and change
+  nothing.
+- `--yes` (`-y`): `update` and `configure` only. Write the answers without
+  asking. A non-interactive `configure` needs either `--yes` or `--dry-run`.
 
 A non-interactive `configure` writes the collected answers to stdout as JSON,
 which is the machine-readable form of the project's current configuration.
@@ -177,8 +179,8 @@ php customizer.phar install --no-interaction --destination=./my-project \
 - Use `--validate` to check your prompt answers before installing.
 - The `resolved` field in validation output shows the complete config that
   would be used, including defaults.
-- Run `configure` without `--apply` first to read a project's current answers,
-  then re-run with `--apply` once the answer set is right.
+- Run `configure --no-interaction --dry-run` first to read a project's current
+  answers, then run it with `--yes` once the answer set is right.
 AGENT_HELP;
   }
 

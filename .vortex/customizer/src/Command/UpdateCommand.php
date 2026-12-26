@@ -23,6 +23,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  */
 class UpdateCommand extends AbstractInstallCommand {
 
+  use WriteApprovalTrait;
+
   const OPTION_TO = 'to';
 
   /**
@@ -51,12 +53,16 @@ class UpdateCommand extends AbstractInstallCommand {
   <info>Update from a specific repository, with an optional git ref after #:</info>
   php customizer.phar update --uri=https://github.com/drevops/vortex.git#main
 
+  <info>Show the answers and change nothing:</info>
+  php customizer.phar update --dry-run
+
   Answers are pre-filled from the existing project, so unchanged settings can be
   accepted as they are. A project of a different major version is refused: run
   that major's release against it instead.
 EOF
     );
     $this->addCommonOptions();
+    $this->addWriteApprovalOptions();
     $this->addOption(static::OPTION_TO, NULL, InputOption::VALUE_REQUIRED, 'The template version to update to, resolved against the official repository. Defaults to the latest release of this major. Use --uri to update from a fork.');
   }
 
@@ -83,6 +89,19 @@ EOF
     }
 
     return $this->doInstall($input, $output);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function stopBeforeWriting(InputInterface $input): ?int {
+    if ($this->isDryRun($input)) {
+      Tui::info('Dry run: no files were changed.');
+
+      return Command::SUCCESS;
+    }
+
+    return $this->isWriteApproved($input, (string) $this->config->getDst(), $this->interactive) ? NULL : static::EXIT_CANCELLED;
   }
 
   /**

@@ -479,7 +479,7 @@ class FileManagerTest extends UnitTestCase {
       'overwritten.txt' => [InstallReport::STATUS_OVERWRITTEN, TRUE, TRUE],
       'removed.txt' => [InstallReport::STATUS_REMOVED, FALSE, TRUE],
       'kept.txt' => [InstallReport::STATUS_KEPT, TRUE, FALSE],
-      'scripts/vortex' => [InstallReport::STATUS_REMOVED, FALSE, FALSE],
+      'scripts/vortex/legacy.sh' => [InstallReport::STATUS_REMOVED, FALSE, FALSE],
     ];
     $diff_dir = substr($report, 0, -strlen(InstallReport::EXTENSION));
 
@@ -708,12 +708,13 @@ class FileManagerTest extends UnitTestCase {
   public function testCopyFilesRemovesObsoleteScriptsVortex(): void {
     // Simulate an upgrade from a Vortex version that shipped scripts at
     // 'scripts/vortex/' before they were extracted into the
-    // 'drevops/vortex-tooling' Composer package. The legacy directory must
-    // be removed from the destination after the copy.
+    // 'drevops/vortex-tooling' Composer package. They must be removed from
+    // the destination after the copy.
     $src = self::$sut . '/src_obsolete';
     $dst = self::$sut . '/dst_obsolete';
     mkdir($src, 0777, TRUE);
-    mkdir($dst . '/scripts/vortex', 0777, TRUE);
+    mkdir($dst . '/scripts/vortex/provision', 0777, TRUE);
+    file_put_contents($dst . '/scripts/vortex/provision/before.sh', 'custom');
     file_put_contents($src . '/test.txt', 'new');
     file_put_contents($dst . '/scripts/vortex/legacy.sh', 'legacy');
     file_put_contents($dst . '/scripts/keep.sh', 'custom');
@@ -723,7 +724,8 @@ class FileManagerTest extends UnitTestCase {
 
     $fm->copyFiles();
 
-    $this->assertDirectoryDoesNotExist($dst . '/scripts/vortex', 'Legacy scripts/vortex/ directory removed after copy.');
+    $this->assertFileDoesNotExist($dst . '/scripts/vortex/legacy.sh', 'Legacy scripts removed after copy.');
+    $this->assertFileExists($dst . '/scripts/vortex/provision/before.sh', 'Scripts for the steps of commands preserved.');
     $this->assertFileExists($dst . '/scripts/keep.sh', 'Sibling custom scripts/ entries preserved.');
     $this->assertFileExists($dst . '/test.txt', 'New files copied from source.');
   }

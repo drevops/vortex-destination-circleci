@@ -207,6 +207,11 @@ abstract class AbstractInstallCommand extends Command implements ExecutableFinde
 
       Tui::box($this->answers->toSummary(), 'Installation summary');
 
+      $exit_code = $this->stopBeforeWriting($input);
+      if ($exit_code !== NULL) {
+        return $exit_code;
+      }
+
       Tui::info('Starting project installation');
 
       Task::action(
@@ -275,6 +280,19 @@ abstract class AbstractInstallCommand extends Command implements ExecutableFinde
     register_shutdown_function([$this, 'cleanup']);
 
     return Command::SUCCESS;
+  }
+
+  /**
+   * Decide whether the run ends once the answers are known.
+   *
+   * @param \Symfony\Component\Console\Input\InputInterface $input
+   *   The input.
+   *
+   * @return int|null
+   *   The exit code, or NULL to download the template and write the files.
+   */
+  protected function stopBeforeWriting(InputInterface $input): ?int {
+    return NULL;
   }
 
   /**

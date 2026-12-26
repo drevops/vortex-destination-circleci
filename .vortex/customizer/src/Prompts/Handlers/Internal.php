@@ -33,6 +33,14 @@ class Internal extends AbstractHandler {
 
     $this->processDemoMode($this->responses, $t);
 
+    // An installed project has none of the template's maintenance files. Files
+    // with the same names, such as a license, belong to the project.
+    if ($this->config->isInPlaceUpdate()) {
+      File::runDirectoryTasks($t);
+
+      return;
+    }
+
     // Replace version placeholders.
     File::replaceContentAsync([
       'VORTEX_VERSION_URLENCODED' => str_replace('-', '--', $version),
