@@ -107,7 +107,7 @@ $application->run();
 PHP);
     $this->syncToContainer('run-drush.php');
 
-    $host = $this->cmd('php run-drush.php example', '* ["from-host","database","', env: ['DRUPAL_EXAMPLE' => 'from-host', 'DATABASE_HOST' => 'localhost'], txt: 'Command started on the host should run Drush in the container')->getOutput();
+    $host = $this->cmd('php run-drush.php example', '* ["from-host","database","', env: ['DRUPAL_EXAMPLE' => 'from-host', 'DATABASE_HOST' => 'localhost', 'SHELL_VERBOSITY' => FALSE], txt: 'Command started on the host should run Drush in the container')->getOutput();
     $container = $this->cmd('docker compose exec -T -e DRUPAL_EXAMPLE=from-host cli php run-drush.php example', txt: 'Command started in the container should run Drush in place')->getOutput();
     $this->assertSame($host, $container, 'The result should be the same from the host and from the container');
 
