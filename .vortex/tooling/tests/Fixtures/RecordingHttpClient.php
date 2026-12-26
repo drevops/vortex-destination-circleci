@@ -35,4 +35,13 @@ class RecordingHttpClient extends HttpClient {
     return array_shift($this->responses) ?? throw new \LogicException(sprintf('Unexpected request: %s %s', $method, $url));
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * The method is recorded as 'FETCH', to tell it from request().
+   */
+  public function fetch(string $url): HttpResponse {
+    return $this->request('FETCH', $url);
+  }
+
 }

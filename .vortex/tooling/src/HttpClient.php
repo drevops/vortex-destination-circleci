@@ -15,6 +15,11 @@ class HttpClient {
   const TIMEOUT = 10;
 
   /**
+   * Seconds to wait for a file.
+   */
+  const FETCH_TIMEOUT = 300;
+
+  /**
    * Sends a request.
    *
    * A redirect is returned as the response, because curl repeats custom
@@ -33,6 +38,53 @@ class HttpClient {
    *   The response, also when the request failed.
    */
   public function request(string $method, string $url, array $headers = [], ?string $body = NULL): HttpResponse {
+    $options = [
+      CURLOPT_CUSTOMREQUEST => strtoupper($method) ?: NULL,
+      CURLOPT_FOLLOWLOCATION => FALSE,
+      CURLOPT_HTTPHEADER => $headers,
+      CURLOPT_TIMEOUT => self::TIMEOUT,
+    ];
+
+    if ($body !== NULL) {
+      $options[CURLOPT_POSTFIELDS] = $body;
+    }
+
+    return $this->send($url, $options);
+  }
+
+  /**
+   * Fetches a public file.
+   *
+   * Redirects are followed, but only to HTTPS. No headers can be given, so a
+   * redirect cannot disclose any.
+   *
+   * @param string $url
+   *   The URL.
+   *
+   * @return \DrevOps\VortexTooling\HttpResponse
+   *   The response, also when the request failed.
+   */
+  public function fetch(string $url): HttpResponse {
+    return $this->send($url, [
+      CURLOPT_FOLLOWLOCATION => TRUE,
+      CURLOPT_MAXREDIRS => 5,
+      CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+      CURLOPT_TIMEOUT => self::FETCH_TIMEOUT,
+    ]);
+  }
+
+  /**
+   * Sends a request with curl.
+   *
+   * @param string $url
+   *   The URL.
+   * @param array<int, mixed> $options
+   *   The curl options.
+   *
+   * @return \DrevOps\VortexTooling\HttpResponse
+   *   The response, also when the request failed.
+   */
+  protected function send(string $url, array $options): HttpResponse {
     $handle = curl_init($url);
 
     // @codeCoverageIgnoreStart
@@ -41,19 +93,7 @@ class HttpClient {
     }
     // @codeCoverageIgnoreEnd
 
-    $options = [
-      CURLOPT_CUSTOMREQUEST => strtoupper($method) ?: NULL,
-      CURLOPT_FOLLOWLOCATION => FALSE,
-      CURLOPT_HTTPHEADER => $headers,
-      CURLOPT_RETURNTRANSFER => TRUE,
-      CURLOPT_TIMEOUT => self::TIMEOUT,
-    ];
-
-    if ($body !== NULL) {
-      $options[CURLOPT_POSTFIELDS] = $body;
-    }
-
-    curl_setopt_array($handle, $options);
+    curl_setopt_array($handle, $options + [CURLOPT_RETURNTRANSFER => TRUE]);
 
     $result = curl_exec($handle);
     $error = curl_errno($handle) !== 0 ? curl_error($handle) : '';

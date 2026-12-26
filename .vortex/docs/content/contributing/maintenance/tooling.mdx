@@ -208,6 +208,12 @@ To add a command:
    for them, [change the decision](#change-the-decision) first.
 4. Add its tests to `tests/Unit/Command/`, in the `cli` group.
 
+To run a tool that the project may not have, such as `sanitizer`, describe
+it as a `Tool` and call `ToolDownloader::find()`. It returns the installed
+executable, or downloads a release and verifies its SHA-256 checksum. A
+command that needs `sanitizer` uses `SanitizerTrait`, which declares the
+settings and returns the path from `findSanitizer()`.
+
 The application uses the project's own version of Symfony Console, so CI
 runs the `cli` group with the lowest and the latest version that the
 package allows.
