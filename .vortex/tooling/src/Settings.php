@@ -92,11 +92,11 @@ class Settings {
     foreach ($this->settings as $name => $setting) {
       if ($setting->option !== NULL) {
         $mode = $this->getTypeName($name) === 'array' ? InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY : InputOption::VALUE_REQUIRED;
-        $options[] = new InputOption($setting->option, NULL, $mode, $setting->description);
+        $options[] = new InputOption($setting->option, $setting->shortcuts[$setting->option] ?? NULL, $mode, $setting->description);
       }
 
       foreach ($setting->flags as $flag => $value) {
-        $options[] = new InputOption($flag, NULL, InputOption::VALUE_NONE, sprintf('Same as %s=%s', $setting->variable, $value));
+        $options[] = new InputOption($flag, $setting->shortcuts[$flag] ?? NULL, InputOption::VALUE_NONE, sprintf('Same as %s=%s', $setting->variable, $value));
       }
     }
 

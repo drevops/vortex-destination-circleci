@@ -78,7 +78,7 @@ None stated by the owners.
 
 ### S1 `vortex` application
 
-- paths: `.vortex/tooling/src/vortex`, `.vortex/tooling/src/*.php`, `.vortex/tooling/src/Command/**`
+- paths: `.vortex/tooling/src/vortex`, `.vortex/tooling/src/*.php`, `.vortex/tooling/src/Command/**`, `.vortex/tooling/src/Decision/**`
 - reached by: P4, P5
 - input: command line options, the shell environment, `.env.local` and `.env`.
   The `VORTEX_<dataset>_ORIGIN` and `VORTEX_<dataset>_DEPOT` variables, with or
@@ -99,6 +99,19 @@ None stated by the owners.
     copy's name only when it is complete. The `sanitized` mark is a claim in the
     name, not proof. Enforced: `.vortex/tooling/src/Copy.php` `Copy::parse()`,
     and `.vortex/tooling/src/CopyWriter.php` `CopyWriter`.
+  - I18 Replacing Production's existing database or files needs a person to type
+    the environment's name, and is refused with `--yes` or without a terminal.
+    The exception is `provision` with `VORTEX_PROVISION_OVERRIDE_DB=1`.
+    Enforced: `.vortex/tooling/src/Decision/Decider.php` `Decider::decide()`,
+    and `.vortex/tooling/src/Decision/Approval.php`
+    `Approval::requestStrict()`.
+  - I19 A hosting environment is Production when `AH_SITE_ENVIRONMENT`,
+    `LAGOON_ENVIRONMENT_TYPE` or `VORTEX_ENVIRONMENT_PROD` says so. Enforced:
+    `.vortex/tooling/src/Decision/Location.php` `Location::detect()`.
+  - I20 A command whose steps change something needs an approval level, unless
+    `VortexCommand::CHANGES_WITHOUT_APPROVAL` lists it. Enforced:
+    `.vortex/tooling/src/Command/VortexCommand.php`
+    `VortexCommand::checkLevel()`.
 - sinks: Drush commands, terminal and CI log output
 
 ### S2 Tooling scripts

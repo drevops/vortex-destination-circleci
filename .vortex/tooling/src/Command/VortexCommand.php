@@ -4,6 +4,16 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Command;
 
+use DrevOps\VortexTooling\Decision\Approval;
+use DrevOps\VortexTooling\Decision\Decider;
+use DrevOps\VortexTooling\Decision\Decision;
+use DrevOps\VortexTooling\Decision\Facts;
+use DrevOps\VortexTooling\Decision\Level;
+use DrevOps\VortexTooling\Decision\Location;
+use DrevOps\VortexTooling\Decision\Mark;
+use DrevOps\VortexTooling\Decision\Operation;
+use DrevOps\VortexTooling\Decision\Outcome;
+use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Settings;
 use DrevOps\VortexTooling\StartupCheck;
 use DrevOps\VortexTooling\Step;
@@ -12,6 +22,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\Process;
@@ -19,8 +30,8 @@ use Symfony\Component\Process\Process;
 /**
  * Base class of every command.
  *
- * A command declares its settings as properties with '#[Setting]' attributes
- * and lists its steps in handle().
+ * A command declares its settings as properties with '#[Setting]' attributes,
+ * returns what is known from collectFacts() and lists its steps in handle().
  */
 abstract class VortexCommand extends Command {
 
@@ -28,6 +39,30 @@ abstract class VortexCommand extends Command {
    * Commands that run when the settings have problems, to help fix them.
    */
   const WITHOUT_STARTUP = ['setup', 'check setup', 'check local'];
+
+  /**
+   * Commands that may change something without any approval.
+   *
+   * The decision still gives them a higher level where one is needed.
+   */
+  const CHANGES_WITHOUT_APPROVAL = [
+    'pull db',
+    'pull db2',
+    'pull files',
+    'pull files2',
+    'export db',
+    'export db2',
+    'export files',
+    'export files2',
+    'drush',
+    'exec',
+  ];
+
+  #[Setting('VORTEX_YES', 'Approve the command without asking', flags: ['yes' => '1'], shortcuts: ['yes' => 'y'])]
+  protected bool $isApproved = FALSE;
+
+  #[Setting('VORTEX_CORRECTION_DELAY', 'Seconds to wait before a corrected command runs', option: 'correction-delay')]
+  protected int $correctionDelay = 3;
 
   /**
    * The command's settings.
@@ -79,6 +114,7 @@ abstract class VortexCommand extends Command {
   protected function configure(): void {
     $this->settings = new Settings($this);
     $this->getDefinition()->addOptions($this->settings->createOptions());
+    $this->addOption('dry-run', NULL, InputOption::VALUE_NONE, 'Show what would run, and change nothing');
 
     $lines = [];
 
@@ -111,21 +147,86 @@ abstract class VortexCommand extends Command {
     $problems = $this->startup();
 
     if ($problems !== [] && !in_array($this->getName(), self::WITHOUT_STARTUP, TRUE)) {
-      $error_output = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
-
-      foreach ($problems as $problem) {
-        $error_output->writeln(sprintf('<fg=red>[FAIL] %s</>', OutputFormatter::escape($problem)));
-      }
-
-      return self::FAILURE;
+      return $this->fail(...$problems);
     }
 
-    $this->collectFacts();
+    $is_dry_run = $input->getOption('dry-run') === TRUE;
+    $facts = $this->collectFacts();
+    $decision = Decider::decide($facts);
+
+    while ($decision->outcome === Outcome::Ask && !$is_dry_run && $this->hasTerminal()) {
+      $facts = $this->ask($decision, $facts);
+
+      if (!$facts instanceof Facts) {
+        return $this->fail($this->explain($decision));
+      }
+
+      $decision = Decider::decide($facts);
+    }
+
+    if ($decision->outcome === Outcome::Ask || $decision->outcome === Outcome::Refuse) {
+      return $this->fail($this->explain($decision));
+    }
+
+    if ($decision->outcome === Outcome::Correct) {
+      $command = $this->correct($decision);
+
+      if ($command === NULL) {
+        throw new \LogicException(sprintf('The command "%s" cannot be corrected.', $this->getName()));
+      }
+
+      $output->writeln(OutputFormatter::escape($this->explain($decision)));
+      $output->writeln(['', '  ' . OutputFormatter::escape($command), '']);
+    }
+
     $this->handle();
-    $this->preview();
+    $this->checkLevel($decision);
+
+    if ($is_dry_run) {
+      $this->printDetails($decision, $facts);
+      $this->printSteps();
+      $output->writeln(sprintf('Dry run: nothing was changed. The approval level is "%s".', $decision->level->value));
+
+      return self::SUCCESS;
+    }
+
+    if ($decision->level === Level::Confirm || $decision->level === Level::Strict) {
+      $this->printDetails($decision, $facts);
+    }
+
+    if ($this->hasChanges()) {
+      $this->printSteps();
+    }
+
+    $approval = new Approval($output, $this->hasTerminal(), $this->isApproved, $this->correctionDelay);
+    $refusal = $approval->request($decision->level, $facts->environment);
+
+    if ($refusal !== NULL) {
+      return $this->fail($refusal);
+    }
+
     $this->runSteps();
 
     return self::SUCCESS;
+  }
+
+  /**
+   * Prints problems and stops the command.
+   *
+   * @param string ...$problems
+   *   The problems.
+   *
+   * @return int
+   *   The exit code.
+   */
+  protected function fail(string ...$problems): int {
+    $error_output = $this->output instanceof ConsoleOutputInterface ? $this->output->getErrorOutput() : $this->output;
+
+    foreach ($problems as $problem) {
+      $error_output->writeln(sprintf('<fg=red>[FAIL] %s</>', OutputFormatter::escape($problem)));
+    }
+
+    return self::FAILURE;
   }
 
   /**
@@ -137,13 +238,95 @@ abstract class VortexCommand extends Command {
   protected function startup(): array {
     $this->variables = Variables::load((string) getcwd());
 
-    return array_merge(StartupCheck::findRefused($this->variables->committed()), $this->settings->fill($this->input, $this->variables));
+    $problems = array_merge(StartupCheck::findRefused($this->variables->committed()), $this->settings->fill($this->input, $this->variables));
+
+    // Some commands run although '.env' has a problem. It never approves them,
+    // also when a container gets its values as ordinary variables.
+    if ($this->input->getOption('yes') !== TRUE && array_key_exists('VORTEX_YES', $this->variables->committed())) {
+      $this->isApproved = FALSE;
+    }
+
+    if ($this->correctionDelay < 0) {
+      $problems[] = sprintf('VORTEX_CORRECTION_DELAY must be 0 or more, but it is "%d".', $this->correctionDelay);
+    }
+
+    return $problems;
   }
 
   /**
-   * Finds out what handle() needs to know, such as what is reachable.
+   * Finds out what the decision and handle() need to know.
+   *
+   * It must not change anything.
+   *
+   * @return \DrevOps\VortexTooling\Decision\Facts
+   *   The facts. A command that only prints information keeps the default.
    */
-  protected function collectFacts(): void {}
+  protected function collectFacts(): Facts {
+    return new Facts(Operation::Read, Location::detect($this->variables->all()));
+  }
+
+  /**
+   * Asks a person the question of a decision.
+   *
+   * @param \DrevOps\VortexTooling\Decision\Decision $decision
+   *   The decision, whose reason says what to ask.
+   * @param \DrevOps\VortexTooling\Decision\Facts $facts
+   *   The facts that led to it.
+   *
+   * @return \DrevOps\VortexTooling\Decision\Facts|null
+   *   The facts with the answer, or NULL without one. The command then stops.
+   */
+  protected function ask(Decision $decision, Facts $facts): ?Facts {
+    return NULL;
+  }
+
+  /**
+   * Changes the command to its corrected form.
+   *
+   * @param \DrevOps\VortexTooling\Decision\Decision $decision
+   *   The decision, whose reason says what to correct.
+   *
+   * @return string|null
+   *   The corrected command line, or NULL if the command has no other form.
+   */
+  protected function correct(Decision $decision): ?string {
+    return NULL;
+  }
+
+  /**
+   * Explains why the command does not run as it was typed.
+   *
+   * @param \DrevOps\VortexTooling\Decision\Decision $decision
+   *   The decision.
+   *
+   * @return string
+   *   The explanation.
+   */
+  protected function explain(Decision $decision): string {
+    return (string) $decision->reason?->message();
+  }
+
+  /**
+   * Checks whether a person can answer questions.
+   *
+   * @return bool
+   *   TRUE if the standard input is a terminal.
+   */
+  protected function hasTerminal(): bool {
+    return $this->input->isInteractive() && stream_isatty(STDIN);
+  }
+
+  /**
+   * Checks that a command that changes something has an approval level.
+   *
+   * @param \DrevOps\VortexTooling\Decision\Decision $decision
+   *   The decision.
+   */
+  protected function checkLevel(Decision $decision): void {
+    if ($decision->level === Level::None && $this->hasChanges() && !in_array($this->getName(), self::CHANGES_WITHOUT_APPROVAL, TRUE)) {
+      throw new \LogicException(sprintf('The command "%s" changes something without an approval.', $this->getName()));
+    }
+  }
 
   /**
    * Adds a step.
@@ -166,13 +349,66 @@ abstract class VortexCommand extends Command {
   }
 
   /**
-   * Prints the steps when any of them changes something.
+   * Checks whether any step changes something.
+   *
+   * @return bool
+   *   TRUE if at least 1 step does.
    */
-  protected function preview(): void {
-    if (array_filter($this->steps, static fn(Step $step): bool => $step->changes !== '') === []) {
-      return;
+  protected function hasChanges(): bool {
+    return array_filter($this->steps, static fn(Step $step): bool => $step->changes !== '') !== [];
+  }
+
+  /**
+   * Prints where the command runs and which data it moves.
+   *
+   * @param \DrevOps\VortexTooling\Decision\Decision $decision
+   *   The decision.
+   * @param \DrevOps\VortexTooling\Decision\Facts $facts
+   *   The facts.
+   */
+  protected function printDetails(Decision $decision, Facts $facts): void {
+    $table = new Table($this->output);
+    $table->setStyle('compact');
+
+    foreach ($this->describe($decision, $facts) as $label => $value) {
+      $table->addRow([$label, OutputFormatter::escape($value)]);
     }
 
+    $table->render();
+  }
+
+  /**
+   * Describes the command for the person who approves it.
+   *
+   * @param \DrevOps\VortexTooling\Decision\Decision $decision
+   *   The decision.
+   * @param \DrevOps\VortexTooling\Decision\Facts $facts
+   *   The facts.
+   *
+   * @return array<string, string>
+   *   The details, keyed by label.
+   */
+  protected function describe(Decision $decision, Facts $facts): array {
+    $details = [
+      'Command' => 'vortex ' . $this->getName(),
+      'Runs on' => $facts->environment === '' ? $facts->location->value : $facts->environment,
+    ];
+
+    if ($decision->data instanceof Mark) {
+      $details['Data'] = $decision->data === Mark::Raw ? 'real data' : 'sanitized';
+    }
+
+    if ($facts->isReplacingProtected() || $decision->level === Level::Strict) {
+      $details['Changes'] = sprintf("REPLACES PRODUCTION'S %s", !$facts->dataset->isDatabase() ? 'FILES' : 'DATABASE');
+    }
+
+    return $details;
+  }
+
+  /**
+   * Prints the steps and what each one changes.
+   */
+  protected function printSteps(): void {
     $table = new Table($this->output);
     $table->setStyle('compact');
 

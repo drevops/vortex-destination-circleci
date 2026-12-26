@@ -57,6 +57,31 @@ the value in `.env` and turns the setting off.
 `vortex show variables` prints the variables that start with `VORTEX_` and
 hides secrets.
 
+### Options for every command
+
+Every command accepts these options:
+
+| Option | What it does |
+|--------|--------------|
+| `--dry-run` | Prints what the command would do, and changes nothing |
+| `--yes`, `-y` | Approves the command without asking, the same as `VORTEX_YES=1` |
+| `--correction-delay` | Sets the seconds to wait before a corrected command runs, the same as `VORTEX_CORRECTION_DELAY`. The default is `3`. |
+
+### Approve a command
+
+A command that changes something prints its steps first. What happens next
+depends on the change:
+
+- When a command can't run as you typed it, but another form is as safe, it
+  shows the corrected command and waits. Press <kbd>Ctrl+C</kbd> to stop it.
+- Most other changes need a yes or no. `--yes` answers yes. Without a
+  terminal, as in CI, the command runs without asking.
+- A command that replaces Production's database or files asks you to type
+  the environment's name. It refuses to run with `--yes` or without a
+  terminal. The exception is `VORTEX_PROVISION_OVERRIDE_DB=1`, which lets
+  every deployment replace Production's database. Set it on Production only
+  when you want that.
+
 ### Settings that `.env` can't contain
 
 Every developer, CI, and every hosting environment shares `.env`. A command

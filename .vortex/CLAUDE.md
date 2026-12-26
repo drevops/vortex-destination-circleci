@@ -79,9 +79,11 @@ symlink to `.vortex/tooling/`.
 **The `vortex` application**: `tooling/src/vortex` runs a Symfony Console
 application. 1 command is 1 class in `tooling/src/Command/` that extends
 `VortexCommand`, with its settings as `#[Setting]` properties and its steps
-listed in `handle()`. Never include `helpers.php` from these classes: it
-loads `.env` into the process environment, which hides where a value came
-from. See "Commands" in
+listed in `handle()`. `Decider::decide()` alone decides whether a command
+runs and with which approval; its expected results are the hand-written
+table in `tooling/tests/Fixtures/Decision/table.php`. Never include
+`helpers.php` from these classes: it loads `.env` into the process
+environment, which hides where a value came from. See "Commands" in
 `.vortex/docs/content/contributing/maintenance/tooling.mdx`.
 
 **Tooling script pattern** (shipped PHP scripts):

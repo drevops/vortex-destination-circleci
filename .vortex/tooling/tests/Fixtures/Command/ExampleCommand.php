@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling\Tests\Fixtures\Command;
 
 use DrevOps\VortexTooling\Command\VortexCommand;
+use DrevOps\VortexTooling\Decision\Decision;
+use DrevOps\VortexTooling\Decision\Facts;
 use DrevOps\VortexTooling\Setting;
 
 /**
@@ -42,9 +44,58 @@ class ExampleCommand extends VortexCommand {
    *   The command name.
    * @param \Closure|null $stepsCallback
    *   Lists the steps, bound to the command.
+   * @param \DrevOps\VortexTooling\Decision\Facts|null $facts
+   *   The facts. NULL uses the ones of the base class.
+   * @param bool|null $hasTerminal
+   *   Whether a person can answer. NULL checks the standard input.
+   * @param \Closure|null $askCallback
+   *   Answers a question of the decision. NULL uses the base class.
+   * @param string|null $corrected
+   *   The corrected command line. NULL uses the base class.
    */
-  public function __construct(string $name = 'example', protected ?\Closure $stepsCallback = NULL) {
+  public function __construct(
+    string $name = 'example',
+    protected ?\Closure $stepsCallback = NULL,
+    protected ?Facts $facts = NULL,
+    protected ?bool $hasTerminal = NULL,
+    protected ?\Closure $askCallback = NULL,
+    protected ?string $corrected = NULL,
+  ) {
     parent::__construct($name);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function collectFacts(): Facts {
+    return $this->facts ?? parent::collectFacts();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function hasTerminal(): bool {
+    return $this->hasTerminal ?? parent::hasTerminal();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function ask(Decision $decision, Facts $facts): ?Facts {
+    if (!$this->askCallback instanceof \Closure) {
+      return parent::ask($decision, $facts);
+    }
+
+    $answer = ($this->askCallback)($decision, $facts);
+
+    return $answer instanceof Facts ? $answer : NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function correct(Decision $decision): ?string {
+    return $this->corrected ?? parent::correct($decision);
   }
 
   /**
