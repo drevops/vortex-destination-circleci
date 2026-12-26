@@ -440,7 +440,7 @@ abstract class VortexCommand extends Command {
   protected function formatCommandLine(): string {
     $name = (string) $this->getName();
     // The input quotes a name of several words as 1 argument.
-    $arguments = str_replace(escapeshellarg($name), $name, (string) $this->input);
+    $arguments = (string) preg_replace('/(?<!\S)' . preg_quote(escapeshellarg($name), '/') . '(?!\S)/', $name, (string) $this->input, 1);
 
     foreach ($this->settings->all() as $setting) {
       if ($setting->option === NULL || !$setting->isSecret()) {
