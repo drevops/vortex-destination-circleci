@@ -240,8 +240,9 @@ abstract class VortexCommand extends Command {
 
     $problems = array_merge(StartupCheck::findRefused($this->variables->committed()), $this->settings->fill($this->input, $this->variables));
 
-    // Some commands run although '.env' has a problem. It never approves them.
-    if ($this->input->getOption('yes') !== TRUE && $this->variables->get('VORTEX_YES')?->source === '.env') {
+    // Some commands run although '.env' has a problem. It never approves them,
+    // also when a container gets its values as ordinary variables.
+    if ($this->input->getOption('yes') !== TRUE && array_key_exists('VORTEX_YES', $this->variables->committed())) {
       $this->isApproved = FALSE;
     }
 

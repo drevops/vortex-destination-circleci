@@ -331,9 +331,13 @@ class VortexCommandTest extends CommandTestCase {
   }
 
   #[DataProvider('dataProviderApprovalFromVariable')]
-  public function testApprovalFromVariable(string $name, string $file, array $options, bool $is_asked): void {
+  public function testApprovalFromVariable(string $name, string $file, array $options, bool $is_asked, bool $is_exported = FALSE): void {
     file_put_contents('.env', 'VORTEX_EXAMPLE_PLACE=here');
     file_put_contents($file, "\nVORTEX_YES=1", FILE_APPEND);
+
+    if ($is_exported) {
+      self::envSet('VORTEX_YES', '1');
+    }
 
     $this->promptyInput(self::KEY_ENTER);
     $tester = $this->runCommand(['command' => $name] + $options, new ExampleCommand($name, $this->createChange(), new Facts(Operation::Write), TRUE));
@@ -348,6 +352,7 @@ class VortexCommandTest extends CommandTestCase {
       '.env.local' => ['example', '.env.local', [], FALSE],
       // This command runs with the problem, but nothing is approved by it.
       '.env of a command without startup checks' => ['setup', '.env', [], TRUE],
+      '.env, exported by a container' => ['setup', '.env', [], TRUE, TRUE],
       '.env and --yes' => ['setup', '.env', ['--yes' => TRUE], FALSE],
     ];
   }
