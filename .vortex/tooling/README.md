@@ -35,6 +35,7 @@ libraries it uses. Run it from your project's root directory:
 ```bash
 vendor/bin/vortex list                 # List the commands
 vendor/bin/vortex show variables       # Print every value and its source
+vendor/bin/vortex show steps show variables  # Print a command's steps
 vendor/bin/vortex help show variables  # Show a command's help
 vendor/bin/vortex notify slack,email   # Tell people about a deployment
 ```
@@ -97,6 +98,130 @@ stops and names the variable when `.env` contains any of the following:
 | `VORTEX_DB_EXPORT_SANITIZE`, and the same for `DB2`, `FILES`, and `FILES2` | Any value except `1` |
 
 Set them in the shell, `.env.local`, CI, or hosting instead.
+
+### Change a command's steps
+
+A command runs a list of named steps. Your project can add a script before
+or after a step, or replace the step with a script. The command finds each
+script by its name, so there's no list to keep.
+
+Put the scripts of a command in `scripts/vortex/<command>/`. For a command
+of several words, join the words with hyphens: the scripts of
+`vortex show steps` go in `scripts/vortex/show-steps/`. To use another
+directory than `scripts/vortex`, set `VORTEX_SCRIPTS_DIR`. An empty value
+turns the scripts off.
+
+The following examples change a `provision` command with an `import-config`
+step:
+
+| Script in `scripts/vortex/provision/` | Runs |
+|---------------------------------------|------|
+| `before.sh` | Before the whole command |
+| `import-config.before.sh` | Before the step |
+| `import-config.sh` | Instead of the step |
+| `import-config.after.sh` | After the step |
+| `after.sh` | After the whole command, when every step passed |
+
+Each script is a `.sh` file, which runs with Bash, or a `.php` file. A
+command stops when it finds the same script as both.
+
+Stop early when the disk is almost full, in `before.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -eu
+
+free=$(df -Pk . | awk 'NR == 2 { print $4 }')
+
+if [ "$free" -lt 1048576 ]; then
+  echo "Less than 1 GB is free."
+  exit 1
+fi
+```
+
+Keep a copy of the active configuration, in `import-config.before.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -eu
+
+./vendor/bin/drush -y config:export --destination=../.data/config-before
+```
+
+Import the configuration twice, because the first import can turn on more of
+it, in `import-config.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -eu
+
+./vendor/bin/drush -y config:import
+./vendor/bin/drush -y config:import
+```
+
+Rebuild a search index, in `import-config.after.php`:
+
+```php
+<?php
+
+passthru('./vendor/bin/drush -y search-api:index', $exit_code);
+exit($exit_code);
+```
+
+Print a message at the end, in `after.sh`:
+
+```bash
+#!/usr/bin/env bash
+
+echo "The site is ready."
+```
+
+A script runs from the project's root directory and can't ask questions. It
+gets every variable, with the values that the command uses, including the
+ones from the command line. A script that exits with an error stops the
+command. In `vortex notify`, a script that fails for 1 channel doesn't stop
+the other channels, and the command fails at the end. `--yes` approves only
+the command that you give it to, so a `vortex` command in a script needs its
+own approval.
+
+#### What a replaced step has to do
+
+A step can have a contract: the variables that its scripts get, and what
+must be true after the step. The command checks the second part after your
+script too. When it isn't true, the command stops and names the script:
+
+```text
+The script scripts/vortex/provision/import-config.sh replaced the step
+"import-config" and broke its contract. Expected after the step: the site
+has the configuration of the code.
+```
+
+Scripts run only after the command has checked its settings and got its
+approval, so a script can't get around them.
+
+#### See what the project changed
+
+`vortex show steps <command>` prints the steps and their contracts, and
+runs none of them. It marks the changed steps with `[changed]`:
+
+```text
+$ vendor/bin/vortex show steps provision
+provision [changed]
+  before it scripts/vortex/provision/before.sh
+import-config: Import the configuration [changed]
+  changes the database
+  must be true after it: the site has the configuration of the code
+  replaced by scripts/vortex/provision/import-config.sh
+Scripts that match no step
+  scripts/vortex/provision/import-confg.sh
+```
+
+The command has to be able to run here. When its settings have a problem,
+`vortex show steps` prints the problem instead.
+
+The last part lists the scripts that don't run, such as one with a typing
+error in its name. The steps depend on the command's settings, so a script
+for a step that's turned off is listed there too.
 
 ## Host requirements
 
@@ -161,6 +286,10 @@ and the
 for the full reference.
 
 ## Customization
+
+To change what a `vortex` command does, [add a script for its
+step](#change-a-commands-steps). The rest of this section is about the
+`vortex-*` scripts.
 
 Patch a script only when [extending provisioning](#extending-provisioning)
 isn't enough. That's the case when you need to change how a shipped script

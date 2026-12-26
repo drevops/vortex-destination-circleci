@@ -83,7 +83,9 @@ listed in `handle()`. `Decider::decide()` alone decides whether a command
 runs and with which approval; its expected results are the hand-written
 table in `tooling/tests/Fixtures/Decision/table.php`. Never include
 `helpers.php` from these classes: it loads `.env` into the process
-environment, which hides where a value came from. See "Commands" in
+environment, which hides where a value came from. A step's name is public: a
+project's `scripts/vortex/<command>/` scripts change the step with the same
+name. See "Commands" in
 `.vortex/docs/content/contributing/maintenance/tooling.mdx`.
 
 **Tooling script pattern** (shipped PHP scripts):
@@ -106,9 +108,10 @@ $var = getenv_default('VAR', 'default');
 ```
 
 Shared helpers live in `src/helpers.php`. A consumer project that needs to
-alter a shipped script does so with a `cweagans/composer-patches` patch
-(see the tooling `README.md`), never by overriding it at runtime.
-Per-project provisioning logic is a `DeployStep` plugin, not a script.
+alter a shipped `vortex-*` script does so with a
+`cweagans/composer-patches` patch (see the tooling `README.md`), never by
+overriding it at runtime. Per-project provisioning logic is a `DeployStep`
+plugin, not a script.
 
 **Drush listeners**: Drush discovers listeners only in a project's
 `drush/Listeners/` directory, never in `vendor/`. A listener's logic lives

@@ -38,6 +38,7 @@ class ShowVariablesCommandTest extends CommandTestCase {
       'VORTEX_EXAMPLE_REGION' => ['shell', 'set-region'],
       'VORTEX_EXAMPLE_RETRIES' => ['default', '3'],
       'VORTEX_EXAMPLE_TABLES' => ['default', 'cache,sessions'],
+      'VORTEX_SCRIPTS_DIR' => ['default', './scripts/vortex'],
       'VORTEX_TEST_A' => ['.env', 'a-env'],
       'VORTEX_TEST_B' => ['.env.local', 'b-local'],
       'VORTEX_TEST_C' => ['shell', 'c-shell'],

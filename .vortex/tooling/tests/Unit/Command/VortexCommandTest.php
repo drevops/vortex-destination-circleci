@@ -496,7 +496,7 @@ class VortexCommandTest extends CommandTestCase {
       // @phpstan-ignore-next-line
       $this->step('break', 'Break it', fn(): never => throw new \RuntimeException('It broke.'));
       // @phpstan-ignore-next-line
-      $this->step('after', 'Go on', fn() => $this->output->writeln('went on'));
+      $this->step('continue', 'Go on', fn() => $this->output->writeln('went on'));
     });
 
     $tester = $this->runCommand(['command' => 'example'], $command);
@@ -514,14 +514,14 @@ class VortexCommandTest extends CommandTestCase {
       // @phpstan-ignore-next-line
       $this->step('break', 'Break it', fn(): never => throw new \RuntimeException('It <info>broke</info>.'), independent: TRUE);
       // @phpstan-ignore-next-line
-      $this->step('after', 'Go on', fn() => $this->output->writeln('went on'));
+      $this->step('continue', 'Go on', fn() => $this->output->writeln('went on'));
     });
 
     $tester = $this->runCommand(['command' => 'example'], $command);
 
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringContainsString('[FAIL] break', $tester->getDisplay());
-    $this->assertStringContainsString('[ OK ] after', $tester->getDisplay());
+    $this->assertStringContainsString('[ OK ] continue', $tester->getDisplay());
     $this->assertStringContainsString('It <info>broke</info>.', $tester->getErrorOutput());
     $this->assertStringContainsString('Failed: break.', $tester->getErrorOutput());
   }
@@ -540,6 +540,32 @@ class VortexCommandTest extends CommandTestCase {
 
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringContainsString('The step "same" is already defined.', $tester->getErrorOutput());
+  }
+
+  #[DataProvider('dataProviderRefusedStepNames')]
+  public function testRefusedStepNames(string $name): void {
+    self::envSet('VORTEX_EXAMPLE_PLACE', 'here');
+
+    $command = new ExampleCommand(stepsCallback: function () use ($name): void {
+      // @phpstan-ignore-next-line
+      $this->step($name, 'Refused', fn(): null => NULL);
+    });
+
+    $tester = $this->runCommand(['command' => 'example'], $command);
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertStringContainsString(sprintf('"%s" cannot be the name of a step.', $name), $tester->getErrorOutput());
+  }
+
+  public static function dataProviderRefusedStepNames(): array {
+    return [
+      'before the command' => ['before'],
+      'after the command' => ['after'],
+      'before a step' => ['import.before'],
+      'path' => ['../import'],
+      'uppercase' => ['Import'],
+      'empty' => [''],
+    ];
   }
 
   #[DataProvider('dataProviderDrush')]

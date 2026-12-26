@@ -70,14 +70,52 @@ class Settings {
       return NULL;
     }
 
-    $default = $this->properties[$name]->getDefaultValue();
+    return $this->format($this->properties[$name]->getDefaultValue());
+  }
 
+  /**
+   * Formats a property's value as it would be written in '.env'.
+   *
+   * @param mixed $value
+   *   The value.
+   *
+   * @return string
+   *   The formatted value.
+   */
+  protected function format(mixed $value): string {
     return match (TRUE) {
-      is_bool($default) => $default ? '1' : '0',
-      is_array($default) => implode(',', array_filter($default, is_scalar(...))),
-      is_scalar($default) => (string) $default,
+      is_bool($value) => $value ? '1' : '0',
+      is_array($value) => implode(',', array_filter($value, is_scalar(...))),
+      is_scalar($value) => (string) $value,
       default => '',
     };
+  }
+
+  /**
+   * Gets the values in use, as they would be written in '.env'.
+   *
+   * @return array<string, string>
+   *   Values keyed by variable name. A setting without a value is left out.
+   */
+  public function getValues(): array {
+    $values = [];
+
+    foreach ($this->settings as $name => $setting) {
+      $property = $this->properties[$name];
+
+      if (!$property->isInitialized($this->owner)) {
+        continue;
+      }
+
+      $value = $property->getValue($this->owner);
+
+      // NULL turns a setting with a default off, as an empty value does.
+      if ($value !== NULL || $property->getDefaultValue() !== NULL) {
+        $values[$setting->variable] = $this->format($value);
+      }
+    }
+
+    return $values;
   }
 
   /**

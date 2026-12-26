@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Command;
 
+use DrevOps\VortexTooling\Contract;
 use DrevOps\VortexTooling\Decision\Approval;
 use DrevOps\VortexTooling\Decision\Decider;
 use DrevOps\VortexTooling\Decision\Decision;
@@ -17,6 +18,7 @@ use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Settings;
 use DrevOps\VortexTooling\StartupCheck;
 use DrevOps\VortexTooling\Step;
+use DrevOps\VortexTooling\StepScripts;
 use DrevOps\VortexTooling\Variables;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -64,6 +66,9 @@ abstract class VortexCommand extends Command {
   #[Setting('VORTEX_CORRECTION_DELAY', 'Seconds to wait before a corrected command runs', option: 'correction-delay')]
   protected int $correctionDelay = 3;
 
+  #[Setting('VORTEX_SCRIPTS_DIR', "Directory of the project's own scripts, which run before, after or instead of a step")]
+  protected string $scriptsDir = './scripts/vortex';
+
   /**
    * The command's settings.
    */
@@ -92,6 +97,21 @@ abstract class VortexCommand extends Command {
   protected array $steps = [];
 
   /**
+   * The project's own scripts for the steps.
+   */
+  protected StepScripts $scripts;
+
+  /**
+   * The facts that the decision was made from, with a person's answers.
+   */
+  protected Facts $decidedFacts;
+
+  /**
+   * The decision about the command.
+   */
+  protected Decision $decision;
+
+  /**
    * Lists the steps by calling step().
    *
    * The settings are filled when this runs. It must not change anything.
@@ -116,6 +136,26 @@ abstract class VortexCommand extends Command {
    */
   public function getAllSettings(): array {
     return [$this->settings];
+  }
+
+  /**
+   * Gets the steps.
+   *
+   * @return array<string, \DrevOps\VortexTooling\Step>
+   *   The steps that prepare() listed, keyed by name.
+   */
+  public function getSteps(): array {
+    return $this->steps;
+  }
+
+  /**
+   * Gets the project's own scripts for the steps.
+   *
+   * @return \DrevOps\VortexTooling\StepScripts
+   *   The scripts that prepare() found.
+   */
+  public function getScripts(): StepScripts {
+    return $this->scripts;
   }
 
   /**
@@ -170,47 +210,15 @@ abstract class VortexCommand extends Command {
    * Runs the stages, in the same order for every command.
    */
   final protected function execute(InputInterface $input, OutputInterface $output): int {
-    $this->input = $input;
-    $this->output = $output;
-    $this->steps = [];
+    $is_dry_run = $input->getOption('dry-run') === TRUE;
+    $problems = $this->prepare($input, $output, !$is_dry_run);
 
-    $problems = $this->startup();
-
-    if ($problems !== [] && !in_array($this->getName(), self::WITHOUT_STARTUP, TRUE)) {
+    if ($problems !== []) {
       return $this->fail(...$problems);
     }
 
-    $is_dry_run = $input->getOption('dry-run') === TRUE;
-    $facts = $this->collectFacts();
-    $decision = Decider::decide($facts);
-
-    while ($decision->outcome === Outcome::Ask && !$is_dry_run && $this->hasTerminal()) {
-      $facts = $this->ask($decision, $facts);
-
-      if (!$facts instanceof Facts) {
-        return $this->fail($this->explain($decision));
-      }
-
-      $decision = Decider::decide($facts);
-    }
-
-    if ($decision->outcome === Outcome::Ask || $decision->outcome === Outcome::Refuse) {
-      return $this->fail($this->explain($decision));
-    }
-
-    if ($decision->outcome === Outcome::Correct) {
-      $command = $this->correct($decision);
-
-      if ($command === NULL) {
-        throw new \LogicException(sprintf('The command "%s" cannot be corrected.', $this->getName()));
-      }
-
-      $output->writeln(OutputFormatter::escape($this->explain($decision)));
-      $output->writeln(['', '  ' . OutputFormatter::escape($command), '']);
-    }
-
-    $this->handle();
-    $this->checkLevel($decision);
+    $decision = $this->decision;
+    $facts = $this->decidedFacts;
 
     if ($is_dry_run) {
       $this->printDetails($decision, $facts);
@@ -224,7 +232,7 @@ abstract class VortexCommand extends Command {
       $this->printDetails($decision, $facts);
     }
 
-    if ($this->hasChanges()) {
+    if ($this->hasChanges() || $this->hasScripts()) {
       $this->printSteps();
     }
 
@@ -238,6 +246,68 @@ abstract class VortexCommand extends Command {
     $this->runSteps();
 
     return self::SUCCESS;
+  }
+
+  /**
+   * Does every stage before the approval, and changes nothing.
+   *
+   * @param \Symfony\Component\Console\Input\InputInterface $input
+   *   The command input.
+   * @param \Symfony\Component\Console\Output\OutputInterface $output
+   *   The command output.
+   * @param bool $can_ask
+   *   Whether a person may be asked the question of a decision.
+   *
+   * @return list<string>
+   *   Every problem that stops the command. The steps are listed if empty.
+   */
+  final public function prepare(InputInterface $input, OutputInterface $output, bool $can_ask = FALSE): array {
+    $this->input = $input;
+    $this->output = $output;
+    $this->steps = [];
+
+    $problems = $this->startup();
+
+    if ($problems !== [] && !in_array($this->getName(), self::WITHOUT_STARTUP, TRUE)) {
+      return $problems;
+    }
+
+    $this->scripts = new StepScripts($this->scriptsDir, (string) $this->getName());
+
+    $facts = $this->collectFacts();
+    $decision = Decider::decide($facts);
+
+    while ($decision->outcome === Outcome::Ask && $can_ask && $this->hasTerminal()) {
+      $facts = $this->ask($decision, $facts);
+
+      if (!$facts instanceof Facts) {
+        return [$this->explain($decision)];
+      }
+
+      $decision = Decider::decide($facts);
+    }
+
+    if ($decision->outcome === Outcome::Ask || $decision->outcome === Outcome::Refuse) {
+      return [$this->explain($decision)];
+    }
+
+    if ($decision->outcome === Outcome::Correct) {
+      $command = $this->correct($decision);
+
+      if ($command === NULL) {
+        throw new \LogicException(sprintf('The command "%s" cannot be corrected.', $this->getName()));
+      }
+
+      $output->writeln(OutputFormatter::escape($this->explain($decision)));
+      $output->writeln(['', '  ' . OutputFormatter::escape($command), '']);
+    }
+
+    $this->decidedFacts = $facts;
+    $this->decision = $decision;
+    $this->handle();
+    $this->checkLevel($decision);
+
+    return [];
   }
 
   /**
@@ -371,7 +441,8 @@ abstract class VortexCommand extends Command {
    * Adds a step.
    *
    * @param string $name
-   *   The name, unique in the command.
+   *   The name, unique in the command. The project's scripts for the step have
+   *   the same name.
    * @param string $description
    *   What the step does.
    * @param \Closure $run
@@ -380,13 +451,21 @@ abstract class VortexCommand extends Command {
    *   What the step changes, such as 'the database'. Empty if nothing.
    * @param bool $independent
    *   Whether the later steps run even if this one fails.
+   * @param \DrevOps\VortexTooling\Contract|null $contract
+   *   What the step is given and what must be true after it.
    */
-  protected function step(string $name, string $description, \Closure $run, string $changes = '', bool $independent = FALSE): void {
+  protected function step(string $name, string $description, \Closure $run, string $changes = '', bool $independent = FALSE, ?Contract $contract = NULL): void {
+    $reserved = [StepScripts::BEFORE, StepScripts::AFTER];
+
+    if (preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $name) !== 1 || in_array($name, $reserved, TRUE)) {
+      throw new \LogicException(sprintf('"%s" cannot be the name of a step. Use lowercase words with hyphens, and not "%s" or "%s".', $name, ...$reserved));
+    }
+
     if (isset($this->steps[$name])) {
       throw new \LogicException(sprintf('The step "%s" is already defined.', $name));
     }
 
-    $this->steps[$name] = new Step($name, $description, $run, $changes, $independent);
+    $this->steps[$name] = new Step($name, $description, $run, $changes, $independent, $contract);
   }
 
   /**
@@ -397,6 +476,16 @@ abstract class VortexCommand extends Command {
    */
   protected function hasChanges(): bool {
     return array_filter($this->steps, static fn(Step $step): bool => $step->changes !== '') !== [];
+  }
+
+  /**
+   * Checks whether the project has a script for this run.
+   *
+   * @return bool
+   *   TRUE if at least 1 script runs.
+   */
+  protected function hasScripts(): bool {
+    return $this->scripts->describe() !== [] || array_filter(array_map($this->scripts->describe(...), $this->steps)) !== [];
   }
 
   /**
@@ -447,7 +536,7 @@ abstract class VortexCommand extends Command {
   }
 
   /**
-   * Prints the steps and what each one changes.
+   * Prints the steps, what each one changes and the scripts for it.
    */
   protected function printSteps(): void {
     $table = new Table($this->output);
@@ -458,45 +547,144 @@ abstract class VortexCommand extends Command {
         $step->name,
         OutputFormatter::escape($step->description),
         $step->changes === '' ? '' : OutputFormatter::escape('changes ' . $step->changes),
+        OutputFormatter::escape(implode(', ', $this->scripts->describe($step))),
       ]);
     }
 
     $table->render();
+
+    if ($this->scripts->describe() !== []) {
+      $this->output->writeln(OutputFormatter::escape('The whole command: ' . implode(', ', $this->scripts->describe())));
+    }
   }
 
   /**
    * Runs the steps in order.
    *
    * A failed step stops the command, except an independent one. That one fails
-   * the command after the last step.
+   * the command after the last step. A step fails when one of its scripts does.
    */
   protected function runSteps(): void {
     $failed = [];
+    // Running 'show steps' for itself lists the scripts and the steps again.
+    $scripts = $this->scripts;
+
+    $this->runHook($scripts->getBefore());
 
     foreach ($this->steps as $step) {
-      $this->output->writeln(sprintf('<fg=blue>[TASK] %s</>', OutputFormatter::escape($step->description)));
-
       try {
-        ($step->run)();
+        $this->runHook($scripts->getBefore($step), $step);
+        $this->runTask($step->description, $step->name, fn() => $this->runStep($step, $scripts->getReplacement($step)));
+        $this->runHook($scripts->getAfter($step), $step);
       }
       catch (\Throwable $throwable) {
-        $this->output->writeln(sprintf('<fg=red>[FAIL] %s</>', $step->name));
-
         if (!$step->independent) {
           throw $throwable;
         }
 
         $this->printError($throwable->getMessage());
         $failed[] = $step->name;
-
-        continue;
       }
-
-      $this->output->writeln(sprintf('<fg=green>[ OK ] %s</>', $step->name));
     }
 
     if ($failed !== []) {
       throw new \RuntimeException(sprintf('Failed: %s.', implode(', ', $failed)));
+    }
+
+    $this->runHook($scripts->getAfter());
+  }
+
+  /**
+   * Does the work of a step, or runs the script that replaces it.
+   *
+   * @param \DrevOps\VortexTooling\Step $step
+   *   The step.
+   * @param string|null $script
+   *   The path of the script that replaces the step, or NULL if none does.
+   */
+  protected function runStep(Step $step, ?string $script): void {
+    if ($script === NULL) {
+      ($step->run)();
+      $step->contract?->verify();
+
+      return;
+    }
+
+    $this->output->writeln(OutputFormatter::escape('Replaced by ' . $script));
+    $this->runScript($script, $step);
+
+    try {
+      $step->contract?->verify();
+    }
+    catch (\RuntimeException $exception) {
+      throw new \RuntimeException(sprintf('The script %s replaced the step "%s" and broke its contract. %s', $script, $step->name, $exception->getMessage()), 0, $exception);
+    }
+  }
+
+  /**
+   * Runs a script that goes before or after a step or the whole command.
+   *
+   * @param string|null $script
+   *   The path of the script, or NULL if there is none.
+   * @param \DrevOps\VortexTooling\Step|null $step
+   *   The step, or NULL for the whole command.
+   */
+  protected function runHook(?string $script, ?Step $step = NULL): void {
+    if ($script !== NULL) {
+      $this->runTask('Run ' . $script, $script, fn() => $this->runScript($script, $step));
+    }
+  }
+
+  /**
+   * Does work, and prints when it starts and how it ends.
+   *
+   * @param string $description
+   *   What the work does.
+   * @param string $name
+   *   The name to print with the result.
+   * @param \Closure $run
+   *   The work.
+   */
+  protected function runTask(string $description, string $name, \Closure $run): void {
+    $this->output->writeln(sprintf('<fg=blue>[TASK] %s</>', OutputFormatter::escape($description)));
+
+    try {
+      $run();
+    }
+    catch (\Throwable $throwable) {
+      $this->output->writeln(sprintf('<fg=red>[FAIL] %s</>', OutputFormatter::escape($name)));
+
+      throw $throwable;
+    }
+
+    $this->output->writeln(sprintf('<fg=green>[ OK ] %s</>', OutputFormatter::escape($name)));
+  }
+
+  /**
+   * Runs one of the project's scripts.
+   *
+   * The script gets every variable, with the settings as this command uses
+   * them, and what the step's contract gives. It does not get the approval of
+   * '--yes', which is for this command only.
+   *
+   * @param string $script
+   *   The path of the script.
+   * @param \DrevOps\VortexTooling\Step|null $step
+   *   The step, or NULL for the whole command.
+   */
+  protected function runScript(string $script, ?Step $step): void {
+    $given = $step?->contract?->getGiven() ?? [];
+    $settings = array_diff_key($this->settings->getValues(), ['VORTEX_YES' => TRUE]);
+
+    // The parts of a command read their settings only when they run.
+    foreach (array_slice($this->getAllSettings(), 1) as $part) {
+      $settings += $part->findGiven($this->input);
+    }
+
+    $process = $this->runProcess(StepScripts::getCommandLine($script), $given + $settings + $this->variables->all());
+
+    if (!$process->isSuccessful()) {
+      throw new \RuntimeException(sprintf('The script %s failed with exit code %d.', $script, $process->getExitCode()));
     }
   }
 
@@ -511,11 +699,7 @@ abstract class VortexCommand extends Command {
    */
   protected function drush(string ...$arguments): string {
     // Drupal's settings read the variables of '.env' from the environment.
-    $process = new Process(['./vendor/bin/drush', '-y', ...$arguments], env: $this->variables->all(), timeout: NULL);
-
-    $process->run(function (string $type, string $data): void {
-      $this->output->write($data, FALSE, OutputInterface::OUTPUT_RAW);
-    });
+    $process = $this->runProcess(['./vendor/bin/drush', '-y', ...array_values($arguments)], $this->variables->all());
 
     if (!$process->isSuccessful()) {
       // The other arguments can hold secrets.
@@ -523,6 +707,27 @@ abstract class VortexCommand extends Command {
     }
 
     return $process->getOutput();
+  }
+
+  /**
+   * Runs a program and prints its output as it arrives.
+   *
+   * @param list<string> $command_line
+   *   The program and its arguments.
+   * @param array<string, string> $env
+   *   The environment variables.
+   *
+   * @return \Symfony\Component\Process\Process
+   *   The finished process.
+   */
+  protected function runProcess(array $command_line, array $env): Process {
+    $process = new Process($command_line, env: $env, timeout: NULL);
+
+    $process->run(function (string $type, string $data): void {
+      $this->output->write($data, FALSE, OutputInterface::OUTPUT_RAW);
+    });
+
+    return $process;
   }
 
 }
