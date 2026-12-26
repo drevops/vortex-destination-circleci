@@ -155,7 +155,7 @@ class ImportDbCommandTest extends CommandTestCase {
     $tester = $this->import(['form' => self::RAW]);
 
     $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
-    $this->assertSame(['sql:connect', 'sql:drop', 'sql:connect', 'mysql ["--user=drupal","--password=SEC RET","--database=site","--binary-mode","--sandbox"]', 'sql:query', 'sql:query', 'sql:query', 'sql:query'], file('calls.log', FILE_IGNORE_NEW_LINES));
+    $this->assertSame(['sql:connect', 'sql:drop', 'sql:connect', 'mysql ["--user=drupal","--password=SEC RET","--database=site","--binary-mode","--local-infile=0","--sandbox"]', 'sql:query', 'sql:query', 'sql:query', 'sql:query'], file('calls.log', FILE_IGNORE_NEW_LINES));
   }
 
   #[DataProvider('dataProviderClient')]
@@ -172,9 +172,9 @@ class ImportDbCommandTest extends CommandTestCase {
 
   public static function dataProviderClient(): array {
     return [
-      'MariaDB' => ["  --binary-mode\n  --sandbox  Disallow commands\n", ',"--binary-mode","--sandbox"', 'The database client runs with --binary-mode --sandbox, so'],
-      'MySQL' => ["  --binary-mode\n  --system-command  Enable or disable the system command\n", ',"--binary-mode","--system-command=OFF"', 'The database client runs with --binary-mode --system-command=OFF, so'],
-      'older client' => ["  --binary-mode\n", ',"--binary-mode"', 'The database client runs with --binary-mode, so'],
+      'MariaDB' => ["  --binary-mode\n  --sandbox  Disallow commands\n", ',"--binary-mode","--local-infile=0","--sandbox"', 'The database client runs with --binary-mode --local-infile=0 --sandbox, so'],
+      'MySQL' => ["  --binary-mode\n  --system-command  Enable or disable the system command\n", ',"--binary-mode","--local-infile=0","--system-command=OFF"', 'The database client runs with --binary-mode --local-infile=0 --system-command=OFF, so'],
+      'older client' => ["  --binary-mode\n", ',"--binary-mode","--local-infile=0"', 'The database client runs with --binary-mode --local-infile=0, so'],
     ];
   }
 

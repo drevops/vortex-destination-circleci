@@ -176,10 +176,10 @@ file:
 - Has `sanitized` in its copy name but is incomplete. A dump with another
   name has no sign that it's complete, so the command can't check that.
 
-A dump can't run shell commands: the database client runs with
-`--binary-mode`, and with `--sandbox` or `--system-command=OFF` when it has
-that option. The command stops before it drops anything when the client has
-no `--binary-mode`.
+A dump can't run shell commands or read the client's files: the database
+client runs with `--binary-mode` and `--local-infile=0`. It also gets
+`--sandbox` or `--system-command=OFF` when it has that option. The command
+stops before it drops anything when the client has no `--binary-mode`.
 
 The name of the loaded file is kept in the `vortex_copy` table.
 

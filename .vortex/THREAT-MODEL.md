@@ -129,9 +129,10 @@ None stated by the owners.
     checksum matches the one that its release publishes. This does not detect a
     release whose file and checksum were both replaced. Enforced:
     `.vortex/tooling/src/ToolDownloader.php` `ToolDownloader::download()`.
-  - I24 A database dump cannot run shell commands: the client loads it with
-    `--binary-mode`, and a client without that option is refused before the
-    tables are dropped. Enforced:
+  - I24 A database dump cannot run shell commands or read the client's files:
+    the client loads it with `--binary-mode` and `--local-infile=0`, and a
+    client without `--binary-mode` is refused before the tables are dropped.
+    Enforced:
     `.vortex/tooling/src/Command/ImportDbCommand.php`
     `ImportDbCommand::findClientOptions()`.
   - I17 A file with any other name than a copy's counts as raw, and a file gets a

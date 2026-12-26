@@ -517,7 +517,7 @@ PROBE);
     $this->cmd(
       'docker compose exec -T cli vendor/bin/vortex import db dump ' . $filename,
       [
-        '* so the dump cannot run shell commands.',
+        '* so the dump cannot run shell commands or read files.',
         '* [ OK ] load-db',
         '* [ OK ] remember-copy',
       ],

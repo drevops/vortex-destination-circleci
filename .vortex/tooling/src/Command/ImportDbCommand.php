@@ -38,6 +38,11 @@ class ImportDbCommand extends VortexCommand {
   const CLIENT_OPTION = '--binary-mode';
 
   /**
+   * Option that stops 'LOAD DATA LOCAL' from reading files of the client.
+   */
+  const CLIENT_FILE_OPTION = '--local-infile=0';
+
+  /**
    * Options that turn off shell commands, by the name in the client's help.
    *
    * The first is of the MariaDB client, and the second of the MySQL client.
@@ -287,7 +292,7 @@ class ImportDbCommand extends VortexCommand {
   }
 
   /**
-   * Finds the options that stop a dump from running shell commands.
+   * Finds the options that keep a dump from shell commands and files.
    *
    * @return string
    *   The options, separated by spaces.
@@ -306,8 +311,8 @@ class ImportDbCommand extends VortexCommand {
     }
 
     $extra = array_filter(self::CLIENT_EXTRA_OPTIONS, fn(string $name): bool => str_contains($help, $name), ARRAY_FILTER_USE_KEY);
-    $options = implode(' ', [self::CLIENT_OPTION, ...array_values($extra)]);
-    $this->output->writeln(sprintf('The database client runs with %s, so the dump cannot run shell commands.', $options));
+    $options = implode(' ', [self::CLIENT_OPTION, self::CLIENT_FILE_OPTION, ...array_values($extra)]);
+    $this->output->writeln(sprintf('The database client runs with %s, so the dump cannot run shell commands or read files.', $options));
 
     return $options;
   }
