@@ -30,6 +30,9 @@ consumer projects.
   including approvals and credentials.
 - P6 Vortex maintainer: merges to this repository and approves releases.
   Trusted for: publishing.
+- P7 Package publisher: releases a Composer package that the tooling requires.
+  Controls: the code of the release. Trusted for: running code on the host at
+  the locked version (assumed).
 
 ## Assets
 
@@ -96,8 +99,10 @@ None stated by the owners.
 ### S2 Tooling scripts
 
 - paths: `.vortex/tooling/src/vortex-*`, `.vortex/tooling/src/helpers.php`, `.vortex/tooling/src/Drush/**`, `.vortex/tooling/vendored/**`, `drush/**`, `scripts/**`
-- reached by: P3, P4, P5
-- input: variables, database dumps, archives, API responses, downloaded binaries
+- reached by: P3, P4, P5, P7
+- input: variables, database dumps, archives, API responses, downloaded binaries,
+  the tooling and its libraries that `scripts/vortex-tooling.sh` installs into
+  `vendor/`
 - invariants:
   - I4 Values placed in a shell command pass through `escapeshellarg()`.
     Enforced: at each call in `.vortex/tooling/src/`.
