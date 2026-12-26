@@ -1,0 +1,6 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+  Drupal\reroute_email_symfony_mailer\Component\RerouteEmailMailerInterface:
+    class: Drupal\reroute_email_symfony_mailer\Component\RerouteEmailMailer
