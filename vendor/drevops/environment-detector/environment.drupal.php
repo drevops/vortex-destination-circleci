@@ -1,0 +1,28 @@
+<?php
+
+/**
+ * @file
+ * Drupal integration entry point.
+ *
+ * Require this from a Drupal settings.php:
+ * @code
+ * require DRUPAL_ROOT . '/../vendor/drevops/environment-detector/environment.drupal.php';
+ * @endcode
+ *
+ * A require runs in the caller's scope, so $settings and $config below are the
+ * site's own variables. The Drupal context binds them by reference, so the
+ * detector writes to the variables core reads. Writing the global $settings
+ * would update a different variable than the local one core consumes.
+ */
+
+declare(strict_types=1);
+
+use DrevOps\EnvironmentDetector\Contexts\Drupal;
+use DrevOps\EnvironmentDetector\Environment;
+
+// Guarantee both are arrays even when required from an unusual scope; a real
+// settings.php has them defined by core already.
+$settings ??= [];
+$config ??= [];
+
+Environment::init(contexts: [new Drupal($settings, $config)]);
