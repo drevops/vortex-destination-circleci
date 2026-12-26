@@ -117,7 +117,7 @@ class EnvironmentsTraitTest extends EnvironmentsTestCase {
   public function testSeveralWithoutTerminal(string $hosting, array $environments, array $input, string $expected): void {
     $hosting === 'lagoon' ? $this->createLagoonProject($environments) : $this->createAcquiaProject($environments);
 
-    $tester = $this->runCommand(['command' => 'use environment', '--yes' => TRUE] + $input, new EnvironmentCommand());
+    $tester = $this->runCommand(['command' => 'use environment', '--yes' => NULL] + $input, new EnvironmentCommand());
 
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringContainsString($expected, $tester->getErrorOutput());
