@@ -81,7 +81,8 @@ None stated by the owners.
   The `VORTEX_<dataset>_ORIGIN` and `VORTEX_<dataset>_DEPOT` variables, with or
   without a number, choose where data is pulled from and pushed to.
   `Places::findSharedLocations()` finds a depot at the location of another
-  place, but only a command that calls it stops the push.
+  place, but only a command that calls it stops the push. The names of copies
+  say what is in them.
 - invariants:
   - I1 A command stops when the committed `.env` holds an approval, a production
     source or a value that turns sanitization off. Enforced:
@@ -91,6 +92,10 @@ None stated by the owners.
     `.vortex/tooling/src/Setting.php` `Setting::isSecret()`.
   - I3 Child processes start from an argument list, without a shell. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::drush()`.
+  - I17 A file with any other name than a copy's counts as raw, and a file gets a
+    copy's name only when it is complete. The `sanitized` mark is a claim in the
+    name, not proof. Enforced: `.vortex/tooling/src/Copy.php` `Copy::parse()`,
+    and `.vortex/tooling/src/CopyWriter.php` `CopyWriter`.
 - sinks: Drush commands, terminal and CI log output
 
 ### S2 Tooling scripts
@@ -163,7 +168,8 @@ None stated by the owners.
   - I14 Email is rerouted outside production, local and CI environments unless
     `DRUPAL_REROUTE_EMAIL_DISABLED` is `1`. Enforced:
     `web/sites/default/includes/modules/settings.reroute_email.php`.
-  - I15 Nginx answers requests for private backups with a 404. Enforced:
+  - I15 Nginx answers requests for private backups and copies with a 404.
+    Enforced:
     `.docker/config/nginx/private-backups.conf`.
   - I16 Custom trusted hosts are matched as literal names. Enforced:
     `web/sites/default/includes/modules/settings.trusted_hosts.php`.

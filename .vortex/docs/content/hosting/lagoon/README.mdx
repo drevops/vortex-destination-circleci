@@ -87,8 +87,8 @@ database fetch that database too, before provisioning.
 
 The backups sit in the private files directory, under the web root. The
 `webserver` container answers every request for a path under
-`/sites/*/files/private/backups/` with HTTP status 404, so the backups
-stay off the web. The rule lives in
+`/sites/*/files/private/backups/` or `/sites/*/files/private/copies/` with
+HTTP status 404, so the dumps in them stay off the web. The rule lives in
 `.docker/config/nginx/private-backups.conf`.
 
 The post-rollout tasks in the
