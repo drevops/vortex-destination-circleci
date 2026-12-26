@@ -16,6 +16,7 @@ use DrevOps\VortexTooling\Decision\Operation;
 use DrevOps\VortexTooling\Decision\Override;
 use DrevOps\VortexTooling\Decision\PlaceType;
 use DrevOps\VortexTooling\Decision\Reach;
+use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Settings;
 use DrevOps\VortexTooling\StartupCheck;
 use DrevOps\VortexTooling\Step;
@@ -693,6 +694,31 @@ class VortexCommandTest extends CommandTestCase {
       'sanitizing' => ['pull db', [], [], $origin, $sanitize . " To run it on the host:\n\n  vendor/bin/vortex pull db"],
       'sanitizing on hosting, which has no host' => ['pull db', [], ['AH_SITE_ENVIRONMENT' => 'dev'], $origin, $sanitize],
     ];
+  }
+
+  public function testRunOnHostHidesSecretsOfParts(): void {
+    self::envSet('VORTEX_EXAMPLE_PLACE', 'here');
+
+    $command = new class('pull db', $this->createChange(), new Facts(Operation::Pull, place: PlaceType::ImageDepot, copy: Mark::Sanitized)) extends ExampleCommand {
+
+      public function getAllSettings(): array {
+        $part = new class() {
+
+          #[Setting('VORTEX_EXAMPLE_PART_KEY', 'Key of the part', option: 'part-key', secret: TRUE)]
+          protected string $key = '';
+
+        };
+
+        return [...parent::getAllSettings(), new Settings($part)];
+      }
+
+    };
+
+    $tester = $this->runCommand(['command' => 'pull db', '--part-key' => '5678'], $command);
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertStringContainsString('vendor/bin/vortex pull db --part-key=[redacted]', $tester->getErrorOutput());
+    $this->assertStringNotContainsString('5678', $tester->getErrorOutput());
   }
 
   /**

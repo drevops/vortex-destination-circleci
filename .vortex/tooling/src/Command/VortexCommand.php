@@ -442,7 +442,9 @@ abstract class VortexCommand extends Command {
     // The input quotes a name of several words as 1 argument.
     $arguments = (string) preg_replace('/(?<!\S)' . preg_quote(escapeshellarg($name), '/') . '(?!\S)/', $name, (string) $this->input, 1);
 
-    foreach ($this->settings->all() as $setting) {
+    $settings = array_merge(...array_map(static fn(Settings $settings): array => array_values($settings->all()), $this->getAllSettings()));
+
+    foreach ($settings as $setting) {
       if ($setting->option === NULL || !$setting->isSecret()) {
         continue;
       }
