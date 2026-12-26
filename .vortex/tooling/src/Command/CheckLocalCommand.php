@@ -205,7 +205,7 @@ class CheckLocalCommand extends VortexCommand {
   protected function checkTools(): void {
     $missing = array_filter(self::TOOLS, fn(string $tool): bool => !$this->hasTool($tool), ARRAY_FILTER_USE_KEY);
 
-    if (!isset($missing['docker']) && !$this->runProcess('docker', 'compose', 'version')->isSuccessful()) {
+    if (!isset($missing['docker']) && !$this->runQuietly('docker', 'compose', 'version')->isSuccessful()) {
       $missing[] = 'Please install docker compose (https://docs.docker.com/compose/install/).';
     }
 
@@ -218,7 +218,7 @@ class CheckLocalCommand extends VortexCommand {
    * Checks that nothing but Docker uses port 80.
    */
   protected function checkPort(): void {
-    foreach (explode("\n", $this->runProcess('lsof', '-i', ':80')->getOutput()) as $line) {
+    foreach (explode("\n", $this->runQuietly('lsof', '-i', ':80')->getOutput()) as $line) {
       // 'lsof' shortens the process name 'com.docker.backend'.
       if (str_contains($line, 'LISTEN') && !str_contains($line, 'om.docke')) {
         throw new \RuntimeException("Port 80 is occupied by a service other than Docker. Stop this service and run 'pygmy up'.");
@@ -278,7 +278,7 @@ class CheckLocalCommand extends VortexCommand {
     $this->checkSshKey($file);
 
     // The status can contain NUL bytes.
-    $status = $this->runProcess('pygmy', 'status');
+    $status = $this->runQuietly('pygmy', 'status');
     $is_added = str_contains(str_replace("\0", '', $status->getOutput() . $status->getErrorOutput()), $file);
 
     if (!$is_added) {
@@ -310,7 +310,7 @@ class CheckLocalCommand extends VortexCommand {
    * Checks that the SSH client has a post-quantum key exchange.
    */
   protected function checkSshClient(): void {
-    $supported = array_map(trim(...), explode("\n", $this->runProcess('ssh', '-Q', 'kex')->getOutput()));
+    $supported = array_map(trim(...), explode("\n", $this->runQuietly('ssh', '-Q', 'kex')->getOutput()));
 
     if (array_intersect(['mlkem768x25519-sha256', 'sntrup761x25519-sha512', 'sntrup761x25519-sha512@openssh.com'], $supported) !== []) {
       $this->note('Local SSH client supports a post-quantum key exchange.');
@@ -333,7 +333,7 @@ class CheckLocalCommand extends VortexCommand {
       return;
     }
 
-    $info = trim($this->runProcess('ssh-keygen', '-l', '-f', $file)->getOutput());
+    $info = trim($this->runQuietly('ssh-keygen', '-l', '-f', $file)->getOutput());
     $type = preg_match('/\(([^()]+)\)$/', $info, $matches) === 1 ? $matches[1] : '';
 
     if (in_array($type, ['ED25519', 'ED25519-SK', 'MLDSA44-ED25519'], TRUE)) {
@@ -513,7 +513,7 @@ class CheckLocalCommand extends VortexCommand {
       throw new \RuntimeException(self::TOOLS['docker']);
     }
 
-    return $this->runProcess('docker', ...$arguments);
+    return $this->runQuietly('docker', ...$arguments);
   }
 
   /**
@@ -548,7 +548,7 @@ class CheckLocalCommand extends VortexCommand {
    * @return \Symfony\Component\Process\Process
    *   The finished process.
    */
-  protected function runProcess(string ...$command): Process {
+  protected function runQuietly(string ...$command): Process {
     $process = $this->createProcess(...$command);
     $process->run();
 
