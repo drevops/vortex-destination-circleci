@@ -267,7 +267,7 @@ class VortexCommandTest extends CommandTestCase {
       $this->step('look', 'Look around', fn() => $this->output->writeln('looked'));
       // @phpstan-ignore-next-line
       $this->step('replace', 'Replace it', fn() => $this->output->writeln('replaced'), changes: 'the database');
-    }, facts: new Facts(Operation::Write));
+    }, facts: new Facts(Operation::Write), hasTerminal: FALSE);
 
     $tester = $this->runCommand(['command' => 'example'], $command);
 
