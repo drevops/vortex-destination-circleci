@@ -64,7 +64,7 @@ class LagoonCliTest extends HostingCliTestCase {
 
     $this->createCli()->run('whoami');
 
-    $this->assertDirectoryDoesNotExist('home/.ssh', 'The CLI refuses an unknown host when there is no list of known hosts.');
+    $this->assertDirectoryDoesNotExist('home/.ssh');
   }
 
   public function testFailedLogin(): void {
