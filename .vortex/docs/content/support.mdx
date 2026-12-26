@@ -68,12 +68,10 @@ Before you report a problem, do the following:
 
 Include the following in your report:
 
-- System information from `ahoy doctor info`. The report redacts your
-  username, IPv4 addresses, 36-character `ID:` values, and hex strings of 40
-  or more characters, but only in the binary paths and the `docker info`
-  output. Everything else stays as printed, including the operating system
-  details and the host name that `docker info` reports, so read the report
-  before you post it
+- System information from `ahoy doctor --info`. The report
+  [redacts personal
+  details](/docs/development/environment/doctor#getting-system-information),
+  such as your username and IPv4 addresses. Read it before you post it
 - Steps to reproduce the problem
 - Error messages and logs
 - Your **Vortex** version, from the **Vortex** badge in your project's

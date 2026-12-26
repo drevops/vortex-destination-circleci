@@ -48,7 +48,7 @@ restart the whole stack:
   <TabItem value="docker-compose" label="Docker Compose">
     ```shell
     # Check for common issues
-    ./vendor/bin/vortex-doctor
+    ./vendor/bin/vortex check local
     # Restart containers
     docker compose down && docker compose up -d
     # Verify URLs and ports

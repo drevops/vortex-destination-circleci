@@ -63,6 +63,7 @@ class ApplicationTest extends UnitTestCase {
       'command after an option' => [['-v', 'show', 'variables'], 0, '[ OK ] print-variables'],
       'command before an option' => [['show', 'variables', '--help'], 0, 'Print every value in use'],
       'help for a command of several words' => [['help', 'show', 'variables'], 0, 'Print every value in use'],
+      'help for the local check' => [['check', 'local', '--help'], 0, 'VORTEX_CHECK_LOCAL_PORT'],
       'help alone' => [['help'], 0, 'Display help for a command'],
       'beginning of a name does not run it' => [['show'], 1, 'The command "show" does not exist. Did you mean "show steps" or "show variables"? Run "vortex list" to see every command.'],
       'abbreviation of a built-in name does not run it' => [['lis'], 1, 'Did you mean "list"?'],

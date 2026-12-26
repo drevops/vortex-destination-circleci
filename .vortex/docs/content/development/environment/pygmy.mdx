@@ -41,7 +41,7 @@ create those containers, so start Pygmy before `ahoy up`.
 before they start any container. The check fails when the network is
 missing or the agent container isn't running, and the message suggests
 `pygmy up`. The check runs only when the `pygmy` command is installed. To
-skip it, set `VORTEX_DOCTOR_CHECK_PREFLIGHT=0` in `.env.local`.
+skip it, set `VORTEX_CHECK_LOCAL_PREFLIGHT=0` in `.env.local`.
 
 [`ahoy doctor`](doctor.mdx) also checks the other Pygmy services. It asks
 Docker for the `amazeeio-network` and for these 4 containers, which run
@@ -115,4 +115,4 @@ container alone when its configuration hasn't changed.
 container and prints this command when it isn't.
 
 Confirm that the key is back: `ahoy doctor` prints
-`[ OK ] SSH key is available within the CLI container.`
+`SSH key is available within the CLI container.`

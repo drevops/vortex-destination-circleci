@@ -259,14 +259,21 @@ trait SubtestAhoyTrait {
   protected function subtestAhoyDoctor(): void {
     $this->logStepStart();
 
-    $this->cmd('ahoy doctor info', [
+    $this->cmd('ahoy doctor --info', [
       'System information report',
       'OPERATING SYSTEM',
       'DOCKER',
       'DOCKER COMPOSE',
       'PYGMY',
       'AHOY',
-    ]);
+    ], env: ['SHELL_VERBOSITY' => FALSE]);
+
+    $this->cmd('ahoy doctor --tools=0', [
+      '* [ OK ] check-containers',
+      '* [ OK ] All required checks have passed.',
+      '! check-tools',
+      '! check-ssh',
+    ], env: ['SHELL_VERBOSITY' => FALSE, 'VORTEX_CHECK_LOCAL_MINIMAL' => '1']);
 
     $this->logStepFinish();
   }
