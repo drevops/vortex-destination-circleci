@@ -29,14 +29,32 @@ profiles:
               replace: setValue
               value: 127.0.0.1
         webform_submission*: structure
+        config:
+          columns:
+            data:
+              - replace: serializedData
+                when:
+                  name: system.site
+                values:
+                  mail:
+                    replace: setValue
+                    value: admin@example.com
+              - replace: serializedData
+                when:
+                  name: update.settings
+                values:
+                  notification.emails:
+                    replace: setValue
+                    value: admin@example.com
+              - keep
     files:
       map: {}
   #;< MIGRATION
 
   # The source database and files of the migrations.
   #
-  # Only the tables listed here are exported. For a source site on Drupal 8 or
-  # later, 'preset: drupal' adds the same rules as in the 'site' profile.
+  # Only the tables listed here are exported. The 'drupal' preset is for a
+  # source site on Drupal 8 or later, so it is not used here.
   migration:
     db:
       tables:
