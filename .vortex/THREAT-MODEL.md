@@ -147,12 +147,13 @@ None stated by the owners.
     `.vortex/tooling/src/Command/PullDbFtpCommand.php`
     `PullDbFtpCommand::usePlace()`.
 - sinks: Drush commands, the project's scripts, which run with Bash or PHP and
-  get every variable, credentials included, HTTP requests with credentials, FTP
-  transfers, database copies written to disk, email, terminal and CI log output, which includes the typed command line when
-  Docker is missing. The `cli` container receives every variable of `.env` and
-  `.env.local`, and the shell's `VORTEX_*`, `DRUPAL_*`, `ENVIRONMENT_*` and
-  `LOCALDEV_URL`, except `DATABASE*_*`, `HOME`, `PATH` and `TMPDIR`. Only the
-  names are in the process arguments.
+  get every variable, credentials included, HTTP requests with credentials,
+  FTP transfers, database copies written to disk, email, terminal and CI log
+  output, which includes the typed command line when Docker is missing. The
+  `cli` container receives every variable of `.env` and `.env.local`, and the
+  shell's `VORTEX_*`, `DRUPAL_*`, `ENVIRONMENT_*` and `LOCALDEV_URL`, except
+  `DATABASE*_*`, `HOME`, `PATH` and `TMPDIR`. Only the names are in the
+  process arguments.
 
 ### S2 Tooling scripts
 

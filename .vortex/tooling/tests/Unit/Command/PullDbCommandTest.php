@@ -272,6 +272,7 @@ class PullDbCommandTest extends CommandTestCase {
 
   #[DataProvider('dataProviderScriptReplacesDownload')]
   public function testScriptReplacesDownload(string $script, int $expected_code, string $expected): void {
+    mkdir('.data');
     $this->createDirectoryStructure('scripts/vortex/pull-db', ['download-copy.sh' => $script]);
     $this->respondWithList('dumps/');
 
@@ -285,8 +286,8 @@ class PullDbCommandTest extends CommandTestCase {
 
   public static function dataProviderScriptReplacesDownload(): array {
     return [
-      'saves the copy' => ['mkdir -p .data; echo "-- Dump completed on: 2026-12-25" > "$VORTEX_STEP_FILE"', 0, '[ OK ] download-copy'],
-      'saves a part of the copy' => ['mkdir -p .data; echo "CREATE" > "$VORTEX_STEP_FILE"', 1, 'broke its contract'],
+      'saves the copy' => ['echo "-- Dump completed on: 2026-12-25" > "$VORTEX_STEP_FILE"', 0, '[ OK ] download-copy'],
+      'saves a part of the copy' => ['echo "CREATE" > "$VORTEX_STEP_FILE"', 1, 'broke its contract'],
       'saves nothing' => ['exit 0', 1, 'broke its contract'],
     ];
   }
