@@ -57,7 +57,7 @@ return [
   ],
 
   'pull a database' => [
-    'facts' => 'operation=pull dataset=db|db2 location=* hosting=* place=* placeReach=* isPlaceNamed=* mark=* copy=* hasDocker=* hasDumpDepot=* ' . $here_or_reached,
+    'facts' => 'operation=pull dataset=db|db2 location=* hosting=* place=* placeReach=* isPlaceNamed=* mark=* copy=* isCopyTooOld=* hasDocker=* hasDumpDepot=* ' . $here_or_reached,
     'rows' => [
       'place=-' => 'refuse not-configured',
       'placeReach=not-configured' => 'refuse not-configured',
@@ -67,6 +67,7 @@ return [
       'place=image-depot location=hosting|production isPlaceNamed=no hasDumpDepot=no' => 'refuse image-not-on-hosting',
       'place=image-depot location=hosting|production isPlaceNamed=no copy=-' => 'refuse no-copy',
       'place=image-depot location=hosting|production isPlaceNamed=no copy=raw' => 'refuse wrong-mark',
+      'place=image-depot location=hosting|production isPlaceNamed=no isCopyTooOld=yes' => 'refuse copy-too-old',
       'place=image-depot location=hosting|production isPlaceNamed=no copy=sanitized' => 'correct dump-instead-of-image sanitized',
 
       'placeReach=denied' => 'refuse no-access',
@@ -77,20 +78,22 @@ return [
       'place=image-depot|image-origin hasDocker=no' => 'refuse run-on-host',
 
       'place=dump-depot|image-depot copy=-' => 'refuse no-copy',
-      'place=dump-depot|image-depot mark=sanitized copy=sanitized' => 'run none sanitized',
       'place=dump-depot|image-depot mark=sanitized copy=raw' => 'refuse wrong-mark',
-      'place=dump-depot|image-depot mark=raw copy=raw' => 'run none raw',
       'place=dump-depot|image-depot mark=raw copy=sanitized' => 'refuse wrong-mark',
 
       'place=image-origin mark=sanitized' => 'refuse image-not-sanitized',
-      'place=image-origin mark=raw' => 'run none raw',
-
-      'place=origin mark=raw' => 'run none raw',
       'place=origin mark=sanitized hasDocker=no' => 'refuse sanitize-needs-docker',
-      'place=origin mark=sanitized hasDocker=yes' => 'run none sanitized',
 
       // Acquia copies a database by replacing the one that is there.
       'place=production|environment hosting=acquia location=hosting|production' => 'refuse use-provision',
+
+      'isCopyTooOld=yes' => 'refuse copy-too-old',
+
+      'place=dump-depot|image-depot mark=sanitized copy=sanitized' => 'run none sanitized',
+      'place=dump-depot|image-depot mark=raw copy=raw' => 'run none raw',
+      'place=image-origin mark=raw' => 'run none raw',
+      'place=origin mark=sanitized hasDocker=yes' => 'run none sanitized',
+      'place=origin mark=raw' => 'run none raw',
       'place=production|environment mark=sanitized' => 'run none sanitized',
       'place=production|environment mark=raw' => 'run none raw',
     ],

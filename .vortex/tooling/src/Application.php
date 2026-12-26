@@ -6,6 +6,7 @@ namespace DrevOps\VortexTooling;
 
 use Composer\InstalledVersions;
 use DrevOps\VortexTooling\Command\NotifyCommand;
+use DrevOps\VortexTooling\Command\PullDbCommand;
 use DrevOps\VortexTooling\Command\ShowStepsCommand;
 use DrevOps\VortexTooling\Command\ShowVariablesCommand;
 use Symfony\Component\Console\Application as ConsoleApplication;
@@ -30,6 +31,7 @@ class Application extends ConsoleApplication {
 
     $this->addCommands([
       new NotifyCommand(),
+      new PullDbCommand(),
       new ShowStepsCommand(),
       new ShowVariablesCommand(),
     ]);

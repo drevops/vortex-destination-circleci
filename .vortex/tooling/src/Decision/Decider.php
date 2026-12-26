@@ -185,7 +185,7 @@ class Decider {
       return Decision::refuse(Reason::UseProvision);
     }
 
-    return Decision::run(Level::None, $facts->mark);
+    return $facts->isCopyTooOld ? Decision::refuse(Reason::CopyTooOld) : Decision::run(Level::None, $facts->mark);
   }
 
   /**
@@ -202,7 +202,7 @@ class Decider {
       return Decision::refuse(Reason::ImageNotOnHosting);
     }
 
-    return self::checkCopy($facts, $facts->mark) ?? Decision::correct(Reason::DumpInsteadOfImage, $facts->mark);
+    return self::checkCopy($facts, $facts->mark) ?? ($facts->isCopyTooOld ? Decision::refuse(Reason::CopyTooOld) : Decision::correct(Reason::DumpInsteadOfImage, $facts->mark));
   }
 
   /**

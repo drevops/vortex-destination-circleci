@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling;
 
 /**
- * Response to an HTTP request.
+ * Response to an HTTP request or an FTP transfer.
  */
 class HttpResponse {
 

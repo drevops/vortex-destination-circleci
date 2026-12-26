@@ -31,7 +31,7 @@ The following table lists the contents of `.vortex/tooling/`:
 |------|---------|
 | `src/` | The shipped scripts and their shared `helpers.php` |
 | `src/vortex`, `src/*.php` | The `vortex` application's entry point and its shared classes |
-| `src/Command/` | The `vortex` commands, 1 class per command |
+| `src/Command/` | The `vortex` commands, 1 class per command, and the internal commands that they use |
 | `src/Decision/` | The decision about each command, and the approval that it needs |
 | `src/Notify/` | The channels of `vortex notify`, 1 class per channel |
 | `src/Drush/` | PHP classes in the `DrevOps\VortexTooling\Drush` namespace behind the project's Drush listeners |
@@ -353,6 +353,25 @@ a place isn't configured. They also refuse the name of a provider, such as
 
 Read a setting of a place with `$place->get('BUCKET')`. The settings of each
 provider and their defaults are in `src/Provider.php`.
+
+### Commands for a provider
+
+`PullDbCommand` only chooses the depot. An internal command for the depot's
+provider lists and downloads the copies, such as `PullDbS3Command`. Internal
+commands aren't registered in `src/Application.php`, so nobody can type
+them.
+
+To let `vortex pull db` use a depot of another provider:
+
+1. Create a class in `src/Command/` that extends `PullDbPlaceCommand`.
+2. Return the names in the depot from `listNames()`, and save 1 of them in
+   `download()`. Throw an exception when either fails. The base class picks
+   the copy, checks its age, and saves it.
+3. Add the class to the constructor of `src/Command/PullDbCommand.php`.
+4. Add its tests to `tests/Unit/Command/PullDbCommandTest.php`.
+
+`S3Client` and `FtpClient` in `src/` do the transfers. `FtpClientTest` runs
+`FtpClient` against the server in `tests/Fixtures/ftp-server.php`.
 
 ### Copies
 

@@ -31,6 +31,9 @@ class ShowVariablesCommandTest extends CommandTestCase {
 
     $this->assertSame([
       'VORTEX_CORRECTION_DELAY' => ['default', '3'],
+      'VORTEX_DB_PULL_FROM' => ['-', '(not set)'],
+      'VORTEX_DB_PULL_MAX_AGE_HOURS' => ['default', '(empty)'],
+      'VORTEX_DB_PULL_SANITIZE' => ['default', '1'],
       'VORTEX_EXAMPLE_MAX_AGE' => ['default', '24'],
       'VORTEX_EXAMPLE_OVERRIDE' => ['default', '0'],
       'VORTEX_EXAMPLE_PIN' => ['default', '[redacted]'],

@@ -49,7 +49,7 @@ class HttpClient {
       $options[CURLOPT_POSTFIELDS] = $body;
     }
 
-    return $this->send($url, $options);
+    return Curl::run($url, $options);
   }
 
   /**
@@ -65,7 +65,7 @@ class HttpClient {
    *   The response, also when the request failed.
    */
   public function fetch(string $url): HttpResponse {
-    return $this->send($url, [
+    return Curl::run($url, [
       CURLOPT_FOLLOWLOCATION => TRUE,
       CURLOPT_MAXREDIRS => 5,
       CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
@@ -74,32 +74,22 @@ class HttpClient {
   }
 
   /**
-   * Sends a request with curl.
+   * Downloads a file, for as long as data keeps arriving.
+   *
+   * A redirect is returned as the response, as in request().
    *
    * @param string $url
    *   The URL.
-   * @param array<int, mixed> $options
-   *   The curl options.
+   * @param string $path
+   *   Path to save the file to. It is also written when the download fails.
+   * @param list<string> $headers
+   *   The headers, each as 'Name: value'.
    *
    * @return \DrevOps\VortexTooling\HttpResponse
-   *   The response, also when the request failed.
+   *   The response. It has a body only when the download failed.
    */
-  protected function send(string $url, array $options): HttpResponse {
-    $handle = curl_init($url);
-
-    // @codeCoverageIgnoreStart
-    if ($handle === FALSE) {
-      return new HttpResponse(0, error: 'The request could not be created');
-    }
-    // @codeCoverageIgnoreEnd
-
-    curl_setopt_array($handle, $options + [CURLOPT_RETURNTRANSFER => TRUE]);
-
-    $result = curl_exec($handle);
-    $error = curl_errno($handle) !== 0 ? curl_error($handle) : '';
-    $status = curl_getinfo($handle)['http_code'] ?? 0;
-
-    return new HttpResponse($status, is_string($result) ? $result : '', $error);
+  public function download(string $url, string $path, array $headers = []): HttpResponse {
+    return Curl::run($url, [CURLOPT_FOLLOWLOCATION => FALSE, CURLOPT_HTTPHEADER => $headers] + Curl::LONG_TRANSFER, $path);
   }
 
   /**

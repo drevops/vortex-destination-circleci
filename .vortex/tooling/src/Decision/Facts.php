@@ -49,6 +49,8 @@ readonly class Facts {
    *   image export uses the mark that its database remembers.
    * @param bool $isCopyNamed
    *   Whether the copy was given on the command line.
+   * @param bool $isCopyTooOld
+   *   Whether the copy is older than a pull accepts.
    * @param \DrevOps\VortexTooling\Decision\Form $form
    *   The form of the copy that would be used or made.
    * @param bool $isFormNamed
@@ -84,6 +86,7 @@ readonly class Facts {
     public Mark $pullMark = Mark::Sanitized,
     public ?Mark $copy = NULL,
     public bool $isCopyNamed = FALSE,
+    public bool $isCopyTooOld = FALSE,
     public Form $form = Form::Dump,
     public bool $isFormNamed = FALSE,
     public bool $hasDocker = FALSE,

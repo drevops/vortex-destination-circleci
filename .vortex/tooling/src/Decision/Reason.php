@@ -19,6 +19,7 @@ enum Reason: string {
   // Refusals.
   case ConflictingOptions = 'conflicting-options';
   case CopyNotNamed = 'copy-not-named';
+  case CopyTooOld = 'copy-too-old';
   case DatasetNotSupported = 'dataset-not-supported';
   case ImageNotOnHosting = 'image-not-on-hosting';
   case ImageNotSanitized = 'image-not-sanitized';
@@ -53,6 +54,7 @@ enum Reason: string {
       self::DeployFirst => 'That environment does not exist yet. Deploy it first.',
       self::ConflictingOptions => 'The options --from and --keep-db cannot be used together.',
       self::CopyNotNamed => "Name the copy to replace Production's data with.",
+      self::CopyTooOld => 'The newest copy is older than --max-age-hours allows.',
       self::DatasetNotSupported => 'This command does not work with that data.',
       self::ImageNotOnHosting => 'Hosting cannot use database images. Name a dump, or a depot that holds dumps.',
       self::ImageNotSanitized => 'An image from an origin cannot be sanitized. Use --raw to get the real data.',
