@@ -1,0 +1,10 @@
+name: Generated Content
+type: module
+description: Programmatically generate content.
+core_version_requirement: ^11.4 || ^12
+package: Other
+
+# Information added by Drupal.org packaging script on 2026-12-22
+version: '2.5.0'
+project: 'generated_content'
+datestamp: 1797926363
