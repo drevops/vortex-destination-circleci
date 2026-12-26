@@ -1,0 +1,422 @@
+<?php
+
+namespace Aws\S3\S3Transfer\Utils;
+
+use Aws\S3\ApplyChecksumMiddleware;
+use Aws\S3\S3Transfer\AbstractMultipartDownloader;
+use Aws\S3\S3Transfer\Exception\FileDownloadException;
+use Aws\S3\S3Transfer\Progress\AbstractTransferListener;
+
+final class FileDownloadHandler extends AbstractDownloadHandler
+    implements ResumableDownloadHandlerInterface
+{
+    private const IDENTIFIER_BYTES = 8;
+    private const TEMP_INFIX = '.s3tmp.';
+    private const RESUME_SUFFIX = '.resume';
+    private const MAX_UNIQUE_ID_ATTEMPTS = 100;
+
+    private string $destination;
+
+    private bool $failsWhenDestinationExists;
+
+    private ?string $temporaryFilePath;
+
+    private ?int $fixedPartSize;
+
+    private bool $resumeEnabled;
+
+    /** @var mixed|null */
+    private mixed $handle;
+
+    private bool $transferFailed;
+
+    private bool $destinationInitialized;
+
+    private bool $temporaryFileCreated;
+
+    public function __construct(
+        string $destination,
+        bool $failsWhenDestinationExists,
+        bool $resumeEnabled = false,
+        ?string $temporaryFilePath = null,
+        ?int $fixedPartSize = null,
+    ) {
+        $this->destination = $destination;
+        $this->failsWhenDestinationExists = $failsWhenDestinationExists;
+        $this->resumeEnabled = $resumeEnabled;
+        $this->temporaryFilePath = $temporaryFilePath;
+        $this->fixedPartSize = $fixedPartSize;
+        $this->handle = null;
+        $this->transferFailed = false;
+        $this->destinationInitialized = false;
+        $this->temporaryFileCreated = false;
+    }
+
+    public function getDestination(): string
+    {
+        return $this->destination;
+    }
+
+    public function isFailsWhenDestinationExists(): bool
+    {
+        return $this->failsWhenDestinationExists;
+    }
+
+    public function transferInitiated(array $context): void
+    {
+        $this->validateDestination();
+        $this->ensureDirectoryExists();
+        // temporary destination may have been set by resume
+        if (empty($this->temporaryFilePath)) {
+            $this->temporaryFilePath = $this->generateTemporaryFilePath();
+        } else {
+            $this->openExistingFile();
+        }
+    }
+
+    /**
+     * Open an existing temporary file for resuming.
+     * Opens in 'r+' mode which allows reading and writing without truncating.
+     */
+    private function openExistingFile(): void
+    {
+        if ($this->handle !== null) {
+            return;
+        }
+
+        $handle = fopen($this->temporaryFilePath, 'r+');
+
+        if ($handle === false) {
+            throw new FileDownloadException(
+                "Failed to open existing temporary file '{$this->temporaryFilePath}' for resuming."
+            );
+        }
+
+        $this->handle = $handle;
+        // A resumed file is already sized and its part size is already known.
+        $this->destinationInitialized = true;
+    }
+
+    public function bytesTransferred(array $context): bool
+    {
+        if ($this->transferFailed) {
+            return false;
+        }
+
+        $snapshot = $context[AbstractTransferListener::PROGRESS_SNAPSHOT_KEY];
+        $response = $snapshot->getResponse();
+
+        if (!$this->destinationInitialized) {
+            $this->fixedPartSize = $response['ContentLength'];
+            $this->initializeDestination($response);
+        }
+
+        if ($this->handle === null) {
+            throw new FileDownloadException(
+                "Failed to initialize destination for downloading."
+            );
+        }
+
+        return $this->writePartToDestinationHandle($response);
+    }
+
+    public function transferComplete(array $context): void
+    {
+        $this->closeDestinationHandle();
+        $this->replaceDestinationFile();
+    }
+
+    public function transferFail(array $context): void
+    {
+        $this->transferFailed = true;
+        $this->closeDestinationHandle();
+        $this->cleanupAfterFailure($context);
+    }
+
+    public function initializeDestination(array $response): void
+    {
+        $objectSize = AbstractMultipartDownloader::computeObjectSizeFromContentRange(
+            $response['ContentRange'] ?? ""
+        );
+
+        $this->createTruncatedFile($objectSize);
+    }
+
+    private function writePartToDestinationHandle(array $response): bool
+    {
+        $contentRange = $response['ContentRange'] ?? null;
+        if ($contentRange === null) {
+            throw new FileDownloadException(
+                "Unable to get content range from response."
+            );
+        }
+
+        $partNo = (int) ceil(
+            AbstractMultipartDownloader::getRangeTo($contentRange) / $this->fixedPartSize
+        );
+        $position = ($partNo - 1) * $this->fixedPartSize;
+
+        if (!flock($this->handle, LOCK_EX)) {
+            throw new FileDownloadException("Failed to acquire file lock.");
+        }
+
+        try {
+            fseek($this->handle, $position);
+
+            $body = $response['Body'];
+            // In case body was already consumed by another process
+            if ($body->isSeekable()) {
+                $body->rewind();
+            }
+
+            // Try to validate a checksum when writting to disk
+            $checksumParameter = ApplyChecksumMiddleware::filterChecksum(
+                $response
+            );
+            $hashContext = null;
+            if ($checksumParameter !== null) {
+                $checksumAlgorithm = strtolower(
+                    str_replace(
+                        "Checksum",
+                        "",
+                        $checksumParameter
+                    )
+                );
+                $checksumAlgorithm = $checksumAlgorithm === 'crc32'
+                    ? 'crc32b'
+                    : $checksumAlgorithm;
+                $hashContext = hash_init($checksumAlgorithm);
+            }
+
+            while (!$body->eof()) {
+                $chunk = $body->read(self::READ_BUFFER_SIZE);
+
+                if (fwrite($this->handle, $chunk) === false) {
+                    throw new FileDownloadException("Failed to write data to temporary file.");
+                }
+
+                if ($hashContext !== null) {
+                    hash_update($hashContext, $chunk);
+                }
+            }
+
+            if ($hashContext !== null) {
+                $calculatedChecksum = base64_encode(
+                    hash_final($hashContext, true)
+                );
+                if ($calculatedChecksum !== $response[$checksumParameter]) {
+                    throw new FileDownloadException(
+                        "Checksum mismatch when writing part to destination file."
+                    );
+                }
+            }
+
+            fflush($this->handle);
+
+            return true;
+        } finally {
+            flock($this->handle, LOCK_UN);
+        }
+    }
+
+    private function closeDestinationHandle(): void
+    {
+        if (is_resource($this->handle)) {
+            fclose($this->handle);
+            $this->handle = null;
+        }
+    }
+
+    public function getHandlerResult(): string
+    {
+        return $this->destination;
+    }
+
+    private function validateDestination(): void
+    {
+        if ($this->failsWhenDestinationExists && file_exists($this->destination)) {
+            throw new FileDownloadException(
+                "The destination '{$this->destination}' already exists."
+            );
+        }
+
+        if (is_dir($this->destination)) {
+            throw new FileDownloadException(
+                "The destination '{$this->destination}' can't be a directory."
+            );
+        }
+    }
+
+    private function ensureDirectoryExists(): void
+    {
+        $directory = dirname($this->destination);
+
+        if (!is_dir($directory) && !mkdir($directory, 0755, true)
+            && !is_dir($directory)) {
+            throw new FileDownloadException(
+                "Failed to create directory '{$directory}'."
+            );
+        }
+    }
+
+    /**
+     * Picks a random temporary file name. No file is created here. The file
+     * is created exclusively when the first part arrives.
+     */
+    private function generateTemporaryFilePath(): string
+    {
+        for ($attempt = 0; $attempt < self::MAX_UNIQUE_ID_ATTEMPTS; $attempt++) {
+            $temporaryPath = $this->destination . self::TEMP_INFIX
+                . $this->generateUniqueIdentifier();
+
+            if (!file_exists($temporaryPath) && !is_link($temporaryPath)) {
+                return $temporaryPath;
+            }
+        }
+
+        throw new FileDownloadException(
+            "Unable to generate a unique temporary file name after " . self::MAX_UNIQUE_ID_ATTEMPTS . " attempts."
+        );
+    }
+
+    /**
+     * Creates the temporary file exclusively ('x+' maps to O_CREAT|O_EXCL),
+     * so an existing entry at the chosen path, a symlink included, is never
+     * opened. On a collision a new random name is chosen. The handle is kept
+     * and used for every write.
+     */
+    private function createTemporaryFile(): void
+    {
+        for ($attempt = 0; $attempt < self::MAX_UNIQUE_ID_ATTEMPTS; $attempt++) {
+            $temporaryPath = $attempt === 0 && !empty($this->temporaryFilePath)
+                ? $this->temporaryFilePath
+                : $this->generateTemporaryFilePath();
+
+            $handle = @fopen($temporaryPath, 'x+');
+            if ($handle !== false) {
+                $this->temporaryFilePath = $temporaryPath;
+                $this->handle = $handle;
+                $this->temporaryFileCreated = true;
+
+                return;
+            }
+
+            if (file_exists($temporaryPath) || is_link($temporaryPath)) {
+                continue;
+            }
+
+            throw new FileDownloadException(
+                "Failed to create temporary file '{$temporaryPath}': "
+                . (error_get_last()['message'] ?? 'unknown error')
+            );
+        }
+
+        throw new FileDownloadException(
+            "Unable to generate a unique temporary file name after " . self::MAX_UNIQUE_ID_ATTEMPTS . " attempts."
+        );
+    }
+
+    private function generateUniqueIdentifier(): string
+    {
+        return bin2hex(random_bytes(self::IDENTIFIER_BYTES));
+    }
+
+    private function createTruncatedFile(int $size): void
+    {
+        if (empty($this->temporaryFilePath)) {
+            throw new FileDownloadException(
+                "Failed to initialize destination for downloading."
+            );
+        }
+
+        if (!is_resource($this->handle)) {
+            $this->createTemporaryFile();
+        }
+
+        if (!ftruncate($this->handle, $size)) {
+            throw new FileDownloadException(
+                "Failed to allocate {$size} bytes for temporary file."
+            );
+        }
+
+        $this->destinationInitialized = true;
+    }
+
+    private function replaceDestinationFile(): void
+    {
+        if (file_exists($this->destination)) {
+            if ($this->failsWhenDestinationExists) {
+                throw new FileDownloadException(
+                    "The destination '{$this->destination}' already exists."
+                );
+            }
+
+            if (!unlink($this->destination)) {
+                throw new FileDownloadException(
+                    "Failed to delete existing file '{$this->destination}'."
+                );
+            }
+        }
+
+        if (!rename($this->temporaryFilePath, $this->destination)) {
+            throw new FileDownloadException(
+                "Unable to rename the file '{$this->temporaryFilePath}' to '{$this->destination}'."
+            );
+        }
+    }
+
+    private function cleanupAfterFailure(array $context): void
+    {
+        if (!$this->resumeEnabled
+            && $this->temporaryFileCreated
+            && file_exists($this->temporaryFilePath)
+        ) {
+            unlink($this->temporaryFilePath);
+            return;
+        }
+
+        // With resume enabled, a temporary file this handler created that
+        // never got sized for a part is not referenced by any resume file,
+        // so it is removed.
+        if ($this->resumeEnabled
+            && $this->temporaryFileCreated
+            && !$this->destinationInitialized
+            && file_exists($this->temporaryFilePath)
+        ) {
+            unlink($this->temporaryFilePath);
+        }
+
+        $reason = $context[self::REASON_KEY] ?? '';
+        $isDestinationExistsError = str_contains(
+            $reason,
+            "The destination '{$this->destination}' already exists."
+        );
+
+        if (file_exists($this->destination) && !$isDestinationExistsError) {
+            unlink($this->destination);
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function isConcurrencySupported(): bool
+    {
+        return true;
+    }
+
+    public function getResumeFilePath(): string
+    {
+        return $this->temporaryFilePath . self::RESUME_SUFFIX;
+    }
+
+    public function getTemporaryFilePath(): string
+    {
+        return $this->temporaryFilePath;
+    }
+
+    public function getFixedPartSize(): int
+    {
+        return $this->fixedPartSize;
+    }
+}

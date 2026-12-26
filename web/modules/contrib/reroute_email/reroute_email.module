@@ -1,0 +1,108 @@
+<?php
+
+/**
+ * @file
+ * Intercepts all outgoing emails to be rerouted to a configurable destination.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\Core\Hook\Attribute\LegacyModuleImplementsAlter;
+use Drupal\reroute_email\Hook\RerouteEmailHooks;
+
+/**
+ * Implements hook_module_implements_alter().
+ *
+ * Ensure reroute_email runs last when hook_mail_alter is invoked.
+ *
+ * Used before Drupal 11.2 only: from 11.2, the order is set by the attributes
+ * of \Drupal\reroute_email\Hook\RerouteEmailHooks.
+ *
+ * @phpstan-param array<string, string|false> $implementations
+ */
+#[LegacyModuleImplementsAlter]
+function reroute_email_module_implements_alter(array &$implementations, string $hook): void {
+  // Testing with isset is only necessary if module doesn't implement the hook.
+  if ($hook == 'mail_alter') {
+
+    // Move our hook implementation to the bottom.
+    $group = $implementations['reroute_email'];
+    unset($implementations['reroute_email']);
+    $implementations['reroute_email'] = $group;
+
+    // If the queue_mail module is installed, ensure that comes after ours so
+    // queued emails are still rerouted.
+    if (isset($implementations['queue_mail'])) {
+      $group = $implementations['queue_mail'];
+      unset($implementations['queue_mail']);
+      $implementations['queue_mail'] = $group;
+    }
+  }
+}
+
+/**
+ * Implements hook_mail_alter().
+ *
+ * Alter destination of outgoing emails if reroute_email is enabled.
+ *
+ * Used before Drupal 11.1 only: from 11.1, the implementation of
+ * \Drupal\reroute_email\Hook\RerouteEmailHooks is used.
+ *
+ * @phpstan-param mixed $message
+ *
+ * @throws \Drupal\Component\Plugin\Exception\PluginException
+ */
+#[LegacyHook]
+function reroute_email_mail_alter(&$message): void {
+  \Drupal::service(RerouteEmailHooks::class)->mailAlter($message);
+}
+
+/**
+ * Implements hook_mail().
+ *
+ * @phpstan-param array<string, mixed> $message
+ * @phpstan-param array<string, mixed> $params
+ */
+function reroute_email_mail(string $key, array &$message, array $params): void {
+  // Process only emails from the reroute_email test form.
+  if ($message['id'] !== 'reroute_email_test_email_form') {
+    return;
+  }
+
+  if (!empty($params['cc'])) {
+    $message['headers']['cc'] = $params['cc'];
+  }
+  if (!empty($params['bcc'])) {
+    $message['headers']['bcc'] = $params['bcc'];
+  }
+  $message['subject'] = $params['subject'];
+  $message['body'][] = $params['body'];
+}
+
+/**
+ * Split a string into an array by pre-defined allowed delimiters.
+ *
+ * Items may be separated by any number and combination of:
+ * spaces, commas, semicolons, or newlines.
+ *
+ * @param string|null $string
+ *   A string to be split into an array.
+ *
+ * @return string[]
+ *   An array of unique values from a string.
+ */
+function reroute_email_split_string(?string $string): array {
+
+  // Split string into array of emails.
+  $addresses = [];
+  if (!empty($string)) {
+    $addresses = preg_split('/[\s,;\n]+/', $string, -1, PREG_SPLIT_NO_EMPTY);
+  }
+
+  // Remove duplications.
+  $addresses = array_unique($addresses);
+
+  // Make everything lowercased.
+  return array_map('mb_strtolower', $addresses);
+}

@@ -1,0 +1,190 @@
+<?php
+namespace Aws\S3\S3Transfer\Models;
+
+use Aws\S3\S3Transfer\Exception\S3TransferException;
+
+final class ResumableUpload extends AbstractResumableTransfer
+{
+    private string $uploadId;
+
+    private array $partsCompleted;
+
+    private string $source;
+
+    private int $objectSize;
+
+    private int $partSize;
+
+    private bool $isFullObjectChecksum;
+
+    public function __construct(
+        string $resumeFilePath,
+        array $requestArgs,
+        array $config,
+        array $currentSnapshot,
+        string $uploadId,
+        array $partsCompleted,
+        string $source,
+        int $objectSize,
+        int $partSize,
+        bool $isFullObjectChecksum
+    ) {
+        parent::__construct(
+            $resumeFilePath,
+            $requestArgs,
+            $config,
+            $currentSnapshot,
+        );
+        $this->uploadId = $uploadId;
+        $this->partsCompleted = $partsCompleted;
+        $this->source = $source;
+        $this->objectSize = $objectSize;
+        $this->partSize = $partSize;
+        $this->isFullObjectChecksum = $isFullObjectChecksum;
+    }
+
+    public function toJson(): string
+    {
+        return json_encode([
+            'version' => self::VERSION,
+            'resumeFilePath' => $this->resumeFilePath,
+            'requestArgs' => $this->requestArgs,
+            'config' => $this->config,
+            'uploadId' => $this->uploadId,
+            'partsCompleted' => $this->partsCompleted,
+            'currentSnapshot' => $this->currentSnapshot,
+            'source' => $this->source,
+            'objectSize' => $this->objectSize,
+            'partSize' => $this->partSize,
+            'isFullObjectChecksum' => $this->isFullObjectChecksum,
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    }
+
+    public static function fromJson(string $json): self
+    {
+        $data = json_decode($json, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new S3TransferException('Failed to parse resume file: ' . json_last_error_msg());
+        }
+
+        $requiredFields = [
+            'version',
+            'resumeFilePath',
+            'requestArgs',
+            'config',
+            'currentSnapshot',
+            'uploadId',
+            'partsCompleted',
+            'source',
+            'objectSize',
+            'partSize',
+            'isFullObjectChecksum',
+        ];
+        foreach ($requiredFields as $field) {
+            if (!array_key_exists($field, $data)) {
+                throw new S3TransferException(
+                    "Invalid resume file: missing required field '$field'"
+                );
+            }
+        }
+
+        return new self(
+            $data['resumeFilePath'],
+            $data['requestArgs'],
+            $data['config'],
+            $data['currentSnapshot'],
+            $data['uploadId'],
+            $data['partsCompleted'],
+            $data['source'],
+            $data['objectSize'],
+            $data['partSize'],
+            $data['isFullObjectChecksum'],
+        );
+    }
+
+    public static function fromFile(string $filePath): self
+    {
+        if (!file_exists($filePath)) {
+            throw new S3TransferException(
+                "Resume file does not exist: $filePath"
+            );
+        }
+        $content = file_get_contents($filePath);
+        if ($content === false) {
+            throw new S3TransferException(
+                "Failed to read resume file: $filePath"
+            );
+        }
+
+        $fileData = json_decode($content, true);
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new S3TransferException(
+                'Failed to parse resume file: ' . json_last_error_msg()
+            );
+        }
+
+        // Validate signature if present
+        if (isset($fileData['signature'], $fileData['data'])) {
+            $expectedSignature = hash(
+                self::SIGNATURE_CHECKSUM_ALGORITHM,
+                json_encode(
+                    $fileData['data'],
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                )
+            );
+
+            if (!hash_equals($fileData['signature'], $expectedSignature)) {
+                throw new S3TransferException(
+                    'Resume file integrity check failed: signature mismatch'
+                );
+            }
+
+            $json = json_encode($fileData['data']);
+        } else {
+            // Legacy format without signature
+            $json = $content;
+        }
+
+        return self::fromJson($json);
+    }
+
+    public function getUploadId(): string
+    {
+        return $this->uploadId;
+    }
+
+    public function getPartsCompleted(): array
+    {
+        return $this->partsCompleted;
+    }
+
+    public function getSource(): string
+    {
+        return $this->source;
+    }
+
+    public function getObjectSize(): int
+    {
+        return $this->objectSize;
+    }
+
+    public function getPartSize(): int
+    {
+        return $this->partSize;
+    }
+
+    public function isFullObjectChecksum(): bool
+    {
+        return $this->isFullObjectChecksum;
+    }
+
+    /**
+     * Mark a part as completed.
+     *
+     * @param int $partNumber The part number to mark as completed
+     */
+    public function markPartCompleted(int $partNumber, array $part): void
+    {
+        $this->partsCompleted[$partNumber] = $part;
+    }
+}
