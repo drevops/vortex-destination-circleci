@@ -94,6 +94,8 @@ None stated by the owners.
   of the notification services. `vortex pull db` reads the names and the files
   in a depot on an FTP server or in an S3 bucket.
   `vortex import db` sends a database dump to the database client.
+  `check local` reads the output of local tools and `LOCALDEV_URL` from the CLI
+  container.
   The project's scripts, `scripts/vortex/<command>/*.sh` and `*.php`, run
   before, after or instead of a step. P4 writes them. `VORTEX_SCRIPTS_DIR`
   chooses their directory, and `StartupCheck::findRefused()` does not restrict
@@ -127,7 +129,10 @@ None stated by the owners.
     `Container::wrap()`, which enters the `cli` container from the host. The
     exception is `.vortex/tooling/src/Command/ImportDbCommand.php`, whose 2
     constant shell scripts run the client command line that Drush prints. They
-    take options from constant lists, and no file name or setting.
+    take options from constant lists, and no file name or setting. `check local`
+    starts its processes in `.vortex/tooling/src/Command/CheckLocalCommand.php`
+    `CheckLocalCommand::createProcess()`, and passes only constant scripts to
+    `bash -c` in the CLI container.
   - I23 A downloaded tool is saved under its final name only after its SHA-256
     checksum matches the one that its release publishes, or the one in
     `AcquiaCli::CHECKSUMS`. A published checksum does not detect a release whose
@@ -188,7 +193,8 @@ None stated by the owners.
     `LagoonCli::getGlobalArguments()`, and
     `.vortex/tooling/src/HostingCli/AcquiaCli.php`
     `AcquiaCli::getEnvironment()`.
-- sinks: the downloaded customizer, which runs with every variable, Drush
+- sinks: the downloaded customizer, which runs with every variable, Docker and
+  other local tools, an HTTP request to the local site, Drush
   commands, the project's scripts, which run with Bash or PHP and get every
   variable, credentials included, HTTP requests with credentials, FTP
   transfers, database copies written to disk, email, terminal and CI log
