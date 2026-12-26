@@ -505,6 +505,28 @@ PROBE);
     $this->logStepFinish();
   }
 
+  protected function subtestVortexImportDb(string $filename): void {
+    $this->logStepStart();
+
+    $this->cmdFail(
+      'docker compose exec -T cli vendor/bin/vortex import db dump missing.sql',
+      '* missing.sql does not exist.',
+      txt: 'Import of a missing dump is refused by the application'
+    );
+
+    $this->cmd(
+      'docker compose exec -T cli vendor/bin/vortex import db dump ' . $filename,
+      [
+        '* so the dump cannot run shell commands or read files.',
+        '* [ OK ] load-db',
+        '* [ OK ] remember-copy',
+      ],
+      txt: 'Import database dump with the application'
+    );
+
+    $this->logStepFinish();
+  }
+
   protected function subtestAhoyLint(string $webroot = 'web'): void {
     $this->logStepStart();
 

@@ -59,7 +59,7 @@ consumer projects.
 - W5 A command that changes or destroys production without the protection it
   documents. Where: S1, S2. Why: the loss can be permanent (assumed).
 - W6 Remote data or a pull request value that runs as a shell command. Where:
-  S2, S3, S4. Why: the scripts build shell commands (assumed).
+  S1, S2, S3, S4. Why: the scripts build shell commands (assumed).
 - W7 A template default that exposes a non-production site or private files.
   Where: S6. Why: consumers inherit the default (assumed).
 
@@ -93,6 +93,7 @@ None stated by the owners.
   say what is in them. `vortex notify` reads deployment logs and the responses
   of the notification services. `vortex pull db` reads the names and the files
   in a depot on an FTP server or in an S3 bucket.
+  `vortex import db` sends a database dump to the database client.
   The project's scripts, `scripts/vortex/<command>/*.sh` and `*.php`, run
   before, after or instead of a step. P4 writes them. `VORTEX_SCRIPTS_DIR`
   chooses their directory, and `StartupCheck::findRefused()` does not restrict
@@ -123,12 +124,21 @@ None stated by the owners.
   - I3 Child processes start from an argument list, without a shell. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::runProcess()`,
     which `drush()` and `runScript()` use, and `.vortex/tooling/src/Container.php`
-    `Container::wrap()`, which enters the `cli` container from the host.
+    `Container::wrap()`, which enters the `cli` container from the host. The
+    exception is `.vortex/tooling/src/Command/ImportDbCommand.php`, whose 2
+    constant shell scripts run the client command line that Drush prints. They
+    take options from constant lists, and no file name or setting.
   - I23 A downloaded tool is saved under its final name only after its SHA-256
     checksum matches the one that its release publishes, or the one in
     `AcquiaCli::CHECKSUMS`. A published checksum does not detect a release whose
     file and checksum were both replaced. Enforced:
     `.vortex/tooling/src/ToolDownloader.php` `ToolDownloader::download()`.
+  - I26 A database dump cannot run shell commands or read the client's files:
+    the client loads it with `--binary-mode` and `--local-infile=0`, and a
+    client without `--binary-mode` is refused before the tables are dropped.
+    Enforced:
+    `.vortex/tooling/src/Command/ImportDbCommand.php`
+    `ImportDbCommand::findClientOptions()`.
   - I17 A file with any other name than a copy's counts as raw, and a file gets a
     copy's name only when it is complete. The `sanitized` mark is a claim in the
     name, not proof. Enforced: `.vortex/tooling/src/Copy.php` `Copy::parse()`,

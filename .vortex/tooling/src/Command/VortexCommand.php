@@ -798,8 +798,35 @@ abstract class VortexCommand extends Command {
    *   The standard output.
    */
   protected function drush(string ...$arguments): string {
-    // Drupal's settings read the variables of '.env' from the environment.
-    $process = $this->runProcess($this->container->wrap(['./vendor/bin/drush', '-y', ...array_values($arguments)]), $this->variables->all());
+    return $this->runDrush(array_values($arguments));
+  }
+
+  /**
+   * Runs Drush and prints only its errors.
+   *
+   * @param string ...$arguments
+   *   The Drush command and its arguments.
+   *
+   * @return string
+   *   The standard output.
+   */
+  protected function drushQuietly(string ...$arguments): string {
+    return $this->runDrush(array_values($arguments), TRUE);
+  }
+
+  /**
+   * Runs Drush.
+   *
+   * @param list<string> $arguments
+   *   The Drush command and its arguments.
+   * @param bool $is_quiet
+   *   Whether the standard output is left out of the command's output.
+   *
+   * @return string
+   *   The standard output.
+   */
+  protected function runDrush(array $arguments, bool $is_quiet = FALSE): string {
+    $process = $this->runSiteProcess(['./vendor/bin/drush', '-y', ...$arguments], is_quiet: $is_quiet);
 
     if (!$process->isSuccessful()) {
       // The other arguments can hold secrets.
@@ -810,21 +837,45 @@ abstract class VortexCommand extends Command {
   }
 
   /**
+   * Runs a program of the site, in the container when started on the host.
+   *
+   * @param list<string> $command_line
+   *   The program and its arguments.
+   * @param resource|null $input
+   *   The standard input, or NULL for none.
+   * @param bool $is_quiet
+   *   Whether the standard output is left out of the command's output.
+   *
+   * @return \Symfony\Component\Process\Process
+   *   The finished process.
+   */
+  protected function runSiteProcess(array $command_line, mixed $input = NULL, bool $is_quiet = FALSE): Process {
+    // Drupal's settings read the variables of '.env' from the environment.
+    return $this->runProcess($this->container->wrap($command_line), $this->variables->all(), $input, $is_quiet);
+  }
+
+  /**
    * Runs a program and prints its output as it arrives.
    *
    * @param list<string> $command_line
    *   The program and its arguments.
    * @param array<string, string> $env
    *   The environment variables.
+   * @param resource|null $input
+   *   The standard input, or NULL for none.
+   * @param bool $is_quiet
+   *   Whether the standard output is left out of the command's output.
    *
    * @return \Symfony\Component\Process\Process
    *   The finished process.
    */
-  protected function runProcess(array $command_line, array $env): Process {
-    $process = new Process($command_line, env: $env, timeout: NULL);
+  protected function runProcess(array $command_line, array $env, mixed $input = NULL, bool $is_quiet = FALSE): Process {
+    $process = new Process($command_line, env: $env, input: $input, timeout: NULL);
 
-    $process->run(function (string $type, string $data): void {
-      $this->output->write($data, FALSE, OutputInterface::OUTPUT_RAW);
+    $process->run(function (string $type, string $data) use ($is_quiet): void {
+      if (!$is_quiet || $type === Process::ERR) {
+        $this->output->write($data, FALSE, OutputInterface::OUTPUT_RAW);
+      }
     });
 
     return $process;

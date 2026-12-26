@@ -259,10 +259,10 @@ A command can start on the host, inside the `cli` container, or on hosting.
 All its stages run where it starts. On the host, only the tools that belong
 to the site run in the container, through `docker compose exec`:
 
-- `$this->drush()` enters the container by itself. For another tool, pass
-  its command to `$this->container->wrap()` and run the result with
-  `$this->variables->all()` as the environment. Inside the container and on
-  hosting, `wrap()` returns the command unchanged.
+- `$this->drush()` enters the container by itself, and `drushQuietly()` does
+  the same without printing the output. For another tool, pass its command
+  to `$this->runSiteProcess()`. Inside the container and on hosting, both
+  run in place.
 - The tool gets the host's values: every variable in `.env` and
   `.env.local`, and the shell's `VORTEX_*`, `DRUPAL_*`, `ENVIRONMENT_*`,
   and `LOCALDEV_URL`. The `DATABASE_*` connection values stay the
@@ -270,7 +270,8 @@ to the site run in the container, through `docker compose exec`:
 - Use paths relative to the project's root directory in a tool's arguments.
   An absolute path on the host doesn't exist in the container.
 - The container doesn't mount the project's files in CI, so a file that a
-  tool writes there isn't on the host.
+  tool writes there isn't on the host. To give a tool a file of the host,
+  open it and pass it to `runSiteProcess()` as the standard input.
 
 A command that uses database images sets
 `hasDocker: $this->container->hasDocker()` in its facts. Without Docker, the
