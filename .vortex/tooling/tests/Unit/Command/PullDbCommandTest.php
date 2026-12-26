@@ -75,6 +75,14 @@ class PullDbCommandTest extends CommandTestCase {
    */
   protected RecordingHttpClient $http;
 
+  public static function setUpBeforeClass(): void {
+    parent::setUpBeforeClass();
+
+    // PHP keeps using the global function in code that called it before the
+    // mock existed, so a later test could not mock the time of CopyWriter.
+    self::defineFunctionMock('DrevOps\\VortexTooling', 'time');
+  }
+
   protected function setUp(): void {
     parent::setUp();
 
