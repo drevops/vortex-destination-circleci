@@ -30,6 +30,7 @@ class ShowVariablesCommandTest extends CommandTestCase {
     self::envSet('VORTEX_EXAMPLE_REGION', 'set-region');
 
     $this->assertSame([
+      'VORTEX_CORRECTION_DELAY' => ['default', '3'],
       'VORTEX_EXAMPLE_MAX_AGE' => ['default', '24'],
       'VORTEX_EXAMPLE_OVERRIDE' => ['default', '0'],
       'VORTEX_EXAMPLE_PIN' => ['default', '[redacted]'],
@@ -40,6 +41,7 @@ class ShowVariablesCommandTest extends CommandTestCase {
       'VORTEX_TEST_A' => ['.env', 'a-env'],
       'VORTEX_TEST_B' => ['.env.local', 'b-local'],
       'VORTEX_TEST_C' => ['shell', 'c-shell'],
+      'VORTEX_YES' => ['default', '0'],
     ], $this->showVariables(new ExampleCommand()));
   }
 
@@ -47,7 +49,7 @@ class ShowVariablesCommandTest extends CommandTestCase {
   public function testValues(string $name, string $value, string $expected): void {
     self::envSet($name, $value);
 
-    $this->assertSame([$name => ['shell', $expected]], $this->showVariables());
+    $this->assertSame(['shell', $expected], $this->showVariables()[$name]);
   }
 
   public static function dataProviderValues(): array {

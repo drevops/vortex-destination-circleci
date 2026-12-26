@@ -29,6 +29,8 @@ class Setting {
    *   Name of the command line option that takes a value.
    * @param array<string, string> $flags
    *   Values set by command line options that take none, keyed by option name.
+   * @param array<string, string> $shortcuts
+   *   The 1-letter forms of the options, keyed by option name.
    * @param bool $secret
    *   Whether the value is a secret that the variable's name does not reveal.
    */
@@ -37,6 +39,7 @@ class Setting {
     public readonly string $description,
     public readonly ?string $option = NULL,
     public readonly array $flags = [],
+    public readonly array $shortcuts = [],
     protected bool $secret = FALSE,
   ) {}
 

@@ -23,6 +23,8 @@ abstract class CommandTestCase extends UnitTestCase {
     parent::setUp();
 
     self::envUnsetPrefix('VORTEX_');
+    self::envUnsetPrefix('AH_');
+    self::envUnset('CI');
 
     $this->originalDir = (string) getcwd();
     chdir(self::$tmp);
