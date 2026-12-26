@@ -11,6 +11,7 @@ use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
@@ -35,6 +36,11 @@ class CheckLocalCommand extends VortexCommand {
    * Checks that '--minimal' turns off.
    */
   const NOT_MINIMAL = ['port', 'pygmy', 'ssh', 'webserver', 'bootstrap'];
+
+  /**
+   * Seconds to wait for a tool to report its version.
+   */
+  const INFO_TIMEOUT = 30;
 
   #[Setting('VORTEX_CHECK_LOCAL_PREFLIGHT', 'Check only what the containers need to start. 0 also turns --preflight off', flags: ['preflight' => '1'])]
   protected bool $preflight = FALSE;
@@ -363,7 +369,13 @@ class CheckLocalCommand extends VortexCommand {
    * Checks that the web server answers.
    */
   protected function checkWebserver(): void {
-    $host = trim($this->docker('compose', 'exec', '-T', 'cli', 'bash', '-c', 'echo "${LOCALDEV_URL}"')->getOutput());
+    $process = $this->docker('compose', 'exec', '-T', 'cli', 'bash', '-c', 'echo "${LOCALDEV_URL}"');
+
+    if (!$process->isSuccessful()) {
+      throw new \RuntimeException("The URL of the site cannot be read from the CLI container. Run 'ahoy up'.");
+    }
+
+    $host = trim($process->getOutput());
 
     if ($host === '') {
       $this->note('Skipped: LOCALDEV_URL is empty in the CLI container.');
@@ -409,7 +421,7 @@ class CheckLocalCommand extends VortexCommand {
       'DOCKER' => [
         $this->describePath('docker'),
         $this->readOutput('docker', '-v'),
-        $this->readOutput('docker', 'info') ?: 'Docker is not running or not installed.',
+        $this->readOutput('docker', 'info') ?: 'Docker is not running, not installed or did not respond.',
       ],
       'DOCKER COMPOSE V2' => ['Version: ' . ($this->readOutput('docker', 'compose', 'version') ?: 'Docker Compose V2 is not installed.')],
       'DOCKER-COMPOSE V1' => [
@@ -418,11 +430,11 @@ class CheckLocalCommand extends VortexCommand {
       ],
       'PYGMY' => [
         $this->describePath('pygmy'),
-        'Version: ' . ($this->readOutput('pygmy', 'version') ?: 'Pygmy is not installed.'),
+        'Version: ' . ($this->readOutput('pygmy', 'version') ?: 'Pygmy is not installed or did not respond.'),
       ],
       'AHOY' => [
         $this->describePath('ahoy'),
-        'Version: ' . ($this->readOutput('ahoy', '--version') ?: 'Ahoy is not installed.'),
+        'Version: ' . ($this->readOutput('ahoy', '--version') ?: 'Ahoy is not installed or did not respond.'),
       ],
     ];
 
@@ -511,10 +523,18 @@ class CheckLocalCommand extends VortexCommand {
    *   The program and its arguments.
    *
    * @return string
-   *   The standard output, or an empty string if the program failed.
+   *   The standard output, or an empty string if the program failed or did not
+   *   finish in time.
    */
   protected function readOutput(string ...$command): string {
-    $process = $this->runProcess(...$command);
+    $process = $this->createProcess(...$command)->setTimeout(static::INFO_TIMEOUT);
+
+    try {
+      $process->run();
+    }
+    catch (ProcessTimedOutException) {
+      return '';
+    }
 
     return $process->isSuccessful() ? rtrim($process->getOutput()) : '';
   }
@@ -529,10 +549,23 @@ class CheckLocalCommand extends VortexCommand {
    *   The finished process.
    */
   protected function runProcess(string ...$command): Process {
-    $process = new Process(array_values($command), env: $this->variables->all(), timeout: NULL);
+    $process = $this->createProcess(...$command);
     $process->run();
 
     return $process;
+  }
+
+  /**
+   * Creates a process that has the project's variables and no time limit.
+   *
+   * @param string ...$command
+   *   The program and its arguments.
+   *
+   * @return \Symfony\Component\Process\Process
+   *   The process, not started.
+   */
+  protected function createProcess(string ...$command): Process {
+    return new Process(array_values($command), env: $this->variables->all(), timeout: NULL);
   }
 
   /**

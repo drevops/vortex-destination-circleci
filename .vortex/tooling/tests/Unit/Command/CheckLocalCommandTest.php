@@ -186,7 +186,10 @@ class CheckLocalCommandTest extends CommandTestCase {
   public function testRunsWithRefusedSettings(): void {
     file_put_contents('.env', "VORTEX_YES=1\nVORTEX_CHECK_LOCAL_PORT=0");
 
-    $this->assertCheck(array_diff_key(self::ALL_OFF, ['--port' => '']), [self::PASSED, '! check-port']);
+    $tester = $this->runCommand(['command' => 'check local'] + array_diff_key(self::ALL_OFF, ['--port' => '']));
+
+    $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
+    $this->assertStringContainsOrNot($tester->getDisplay(), [self::PASSED, '! check-port']);
   }
 
   #[DataProvider('dataProviderSshKey')]
@@ -289,6 +292,12 @@ class CheckLocalCommandTest extends CommandTestCase {
     $this->assertCheck(['--webserver' => '1', '--bootstrap' => '1'], ['* Skipped: LOCALDEV_URL is empty in the CLI container.', '* Skipped: the web server was not checked.', self::PASSED, '! Web server is running']);
   }
 
+  public function testWebserverWithoutContainer(): void {
+    $this->createTools(['docker' => [self::URL => ['', 1]]]);
+
+    $this->assertCheck(['--webserver' => '1', '--bootstrap' => '1'], ['* [FAIL] check-webserver', "* The URL of the site cannot be read from the CLI container. Run 'ahoy up'.", '! All required checks'], 1);
+  }
+
   public function testBootstrapNeedsWebserver(): void {
     $this->assertCheck(['--bootstrap' => '1'], ['! check-bootstrap', self::PASSED]);
   }
@@ -355,7 +364,7 @@ class CheckLocalCommandTest extends CommandTestCase {
       'nothing installed' => [
         'testuser',
         [],
-        ["* OPERATING SYSTEM\nDarwin 1.2.3", '* Docker is not running or not installed.', '* Docker Compose V2 is not installed.', '* Docker Compose V1 is not installed.', '* Pygmy is not installed.', '* Ahoy is not installed.'],
+        ["* OPERATING SYSTEM\nDarwin 1.2.3", '* Docker is not running, not installed or did not respond.', '* Docker Compose V2 is not installed.', '* Docker Compose V1 is not installed.', '* Pygmy is not installed or did not respond.', '* Ahoy is not installed or did not respond.'],
       ],
       'Linux, with the user name from the system' => [
         '',
@@ -363,6 +372,23 @@ class CheckLocalCommandTest extends CommandTestCase {
         ["* OPERATING SYSTEM\nDescription: Ubuntu", '* /home/[USERNAME_REDACTED]/docker', '! posixuser'],
       ],
     ];
+  }
+
+  public function testInfoSkipsToolThatHangs(): void {
+    $this->createTools(['ahoy' => ['--version' => 'v2.4.0']]);
+    file_put_contents('bin/pygmy', "#!/bin/sh\nexec /bin/sleep 30\n");
+    chmod('bin/pygmy', 0755);
+
+    $command = new class('check local') extends CheckLocalCommand {
+
+      const INFO_TIMEOUT = 1;
+
+    };
+
+    $tester = $this->runCommand(['command' => 'check local', '--info' => TRUE], $command);
+
+    $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
+    $this->assertStringContainsOrNot($tester->getDisplay(), ['* Pygmy is not installed or did not respond.', '* Version: v2.4.0']);
   }
 
   /**
