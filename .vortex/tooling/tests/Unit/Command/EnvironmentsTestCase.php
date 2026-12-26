@@ -41,7 +41,7 @@ abstract class EnvironmentsTestCase extends CommandTestCase {
    */
   protected function createLagoonProject(array $environments, string $env = ''): void {
     file_put_contents('.env', self::LAGOON . $env);
-    $this->createFakeCli('bin/lagoon', ['data' => array_map(static fn(string $name, string $type): array => ['name' => $name, 'environmenttype' => $type, 'deploytype' => 'branch'], array_keys($environments), $environments)]);
+    $this->createFakeCli('bin/lagoon', ['data' => array_map(static fn(string $name, string $type): array => ['name' => $name, 'environmenttype' => $type, 'deploytype' => str_starts_with($name, 'pr-') ? 'pullrequest' : 'branch'], array_keys($environments), $environments)]);
   }
 
   /**

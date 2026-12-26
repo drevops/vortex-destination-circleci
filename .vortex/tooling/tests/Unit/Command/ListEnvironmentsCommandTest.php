@@ -25,8 +25,8 @@ class ListEnvironmentsCommandTest extends EnvironmentsTestCase {
       'stage hotfix/2 stage hotfix/2',
       'uat - - -',
       'dev develop development develop',
-      '- pr-9 preview pr-9',
-      '- pr-10 preview pr-10',
+      '- pr-9 preview -',
+      '- pr-10 preview -',
     ]);
   }
 

@@ -154,8 +154,10 @@ prod  main        production  main
 stage release/1.2 stage       release/1.2
 uat   -           -           -
 dev   develop     development develop
--     pr-123      preview     pr-123
+-     pr-123      preview     -
 ```
+
+A pull request environment on Lagoon has no branch in the list.
 
 Set `VORTEX_HOSTING` to `lagoon` or `acquia`, and set the login from the
 previous section. For Acquia, also set `VORTEX_HOSTING_ACQUIA_APP_NAME` to

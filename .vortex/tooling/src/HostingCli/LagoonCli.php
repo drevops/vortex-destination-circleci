@@ -102,7 +102,10 @@ class LagoonCli extends HostingCli {
         throw new \RuntimeException(sprintf('Lagoon did not give the name and the type of every environment of the project "%s".', $this->project));
       }
 
-      $environments[] = new HostingEnvironment($name, $name, $name, [
+      // Only a deployed branch gives its name to the environment.
+      $branch = in_array($row['deploytype'] ?? '', ['pullrequest', 'promote'], TRUE) ? '' : $name;
+
+      $environments[] = new HostingEnvironment($name, $name, $branch, [
         'LAGOON_KUBERNETES' => 'lagoon',
         'LAGOON_ENVIRONMENT_TYPE' => $type,
         'LAGOON_GIT_BRANCH' => $name,

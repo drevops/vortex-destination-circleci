@@ -63,7 +63,7 @@ class EnvironmentsTraitTest extends EnvironmentsTestCase {
       'Lagoon stage is a hotfix' => ['lagoon', ['main' => 'production', 'hotfix/1' => 'development'], '', 'stage', 'hotfix/1: the Stage environment (stage), branch hotfix/1'],
       'Lagoon dev' => ['lagoon', $lagoon, '', 'dev', 'develop: the Development environment (dev), branch develop'],
       'Lagoon branch' => ['lagoon', $lagoon, '', 'feature/a', 'feature/a: a preview environment, branch feature/a'],
-      'Lagoon pull request' => ['lagoon', $lagoon, '', 'pr-123', 'pr-123: a preview environment, branch pr-123'],
+      'Lagoon pull request' => ['lagoon', $lagoon, '', 'pr-123', 'pr-123: a preview environment'],
       'Lagoon branch with a role' => ['lagoon', $lagoon, '', 'main', 'main: the Stage environment (stage), branch main'],
       'Lagoon role wins over a branch' => ['lagoon', $lagoon + ['dev' => 'development'], '', 'dev', 'develop: the Development environment (dev), branch develop'],
 
@@ -73,11 +73,11 @@ class EnvironmentsTraitTest extends EnvironmentsTestCase {
       'Acquia dev' => ['acquia', $acquia, '', 'dev', 'dev: the Development environment (dev), branch develop'],
       'Acquia branch is the slot that runs it' => ['acquia', $acquia, '', 'feature/a', 'ode1: a preview environment, branch feature/a'],
       'Acquia name of a preview' => ['acquia', $acquia, '', 'ode1', 'ode1: a preview environment, branch feature/a'],
-      'Acquia pull request with its own environment' => ['acquia', $acquia + ['pr-123' => ''], '', 'pr-123', 'pr-123: a preview environment, no branch'],
+      'Acquia pull request with its own environment' => ['acquia', $acquia + ['pr-123' => ''], '', 'pr-123', 'pr-123: a preview environment'],
       'Acquia branch wins over a name' => ['acquia', ['ode1' => 'a', 'ode2' => 'ode1'], '', 'ode1', 'ode2: a preview environment, branch ode1'],
 
       'own name for prod' => ['lagoon', $lagoon, 'VORTEX_ENVIRONMENT_PROD=main', 'prod', 'main: the Production environment (prod), branch main'],
-      'own name for stage' => ['lagoon', $lagoon, 'VORTEX_ENVIRONMENT_STAGE=pr-123', 'stage', 'pr-123: the Stage environment (stage), branch pr-123'],
+      'own name for stage' => ['lagoon', $lagoon, 'VORTEX_ENVIRONMENT_STAGE=pr-123', 'stage', 'pr-123: the Stage environment (stage)'],
       'own pattern for uat' => ['lagoon', $lagoon, 'VORTEX_ENVIRONMENT_UAT="uat, feature/*"', 'uat', 'feature/a: the UAT environment (uat), branch feature/a'],
       'own name for dev on Acquia' => ['acquia', $acquia, 'VORTEX_ENVIRONMENT_DEV=ode1', 'dev', 'ode1: the Development environment (dev), branch feature/a'],
       'empty own name' => ['lagoon', $lagoon, 'VORTEX_ENVIRONMENT_PROD=', 'prod', 'production: the Production environment (prod), branch production'],
@@ -149,6 +149,12 @@ class EnvironmentsTraitTest extends EnvironmentsTestCase {
           vendor/bin/vortex use environment --yes --from=ode1
             ode1: a preview environment, branch develop
         TEXT,
+      ],
+      'branch with an apostrophe' => [
+        'acquia',
+        ['ode1' => "feature/o'brien", 'ode2' => "feature/o'brien"],
+        ['--from' => "feature/o'brien", '--correction-delay' => '0'],
+        "  vendor/bin/vortex use environment --yes --correction-delay=0 --from=ode1\n",
       ],
       'slots of a role, 1 of them named after it' => [
         'acquia',

@@ -138,14 +138,20 @@ class LagoonCliTest extends HostingCliTestCase {
   }
 
   public function testListEnvironments(): void {
-    $this->createFakeCli('bin/lagoon', ['data' => [['id' => '1', 'name' => 'main', 'environmenttype' => 'production'], ['id' => '2', 'name' => 'pr-1', 'environmenttype' => 'development']]]);
+    $this->createFakeCli('bin/lagoon', [
+      'data' => [
+        ['name' => 'main', 'deploytype' => 'branch', 'environmenttype' => 'production'],
+        ['name' => 'pr-1', 'deploytype' => 'pullrequest', 'environmenttype' => 'development'],
+        ['name' => 'live', 'deploytype' => 'promote', 'environmenttype' => 'development'],
+      ],
+    ]);
 
     $environments = $this->createCli()->listEnvironments();
 
     $this->assertSame('list environments', $this->getCommands(2)[1]);
-    $this->assertSame(['main', 'pr-1'], array_column($environments, 'name'));
-    $this->assertSame(['main', 'pr-1'], array_column($environments, 'id'));
-    $this->assertSame(['main', 'pr-1'], array_column($environments, 'branch'));
+    $this->assertSame(['main', 'pr-1', 'live'], array_column($environments, 'name'));
+    $this->assertSame(['main', 'pr-1', 'live'], array_column($environments, 'id'));
+    $this->assertSame(['main', '', ''], array_column($environments, 'branch'));
     $this->assertSame(['LAGOON_KUBERNETES' => 'lagoon', 'LAGOON_ENVIRONMENT_TYPE' => 'production', 'LAGOON_GIT_BRANCH' => 'main'], $environments[0]->variables);
   }
 

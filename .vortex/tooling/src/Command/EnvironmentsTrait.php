@@ -159,7 +159,9 @@ trait EnvironmentsTrait {
    *   The command line.
    */
   protected function formatChoice(HostingEnvironment $environment, string $option): string {
-    $command = (string) preg_replace(sprintf('/ --%s(?:=| )(?:\'[^\']*\'|"[^"]*"|\S+)/', preg_quote($option, '/')), '', $this->formatCommandLine());
+    // A quoted value with an apostrophe has several parts, such as 'a'\''b'.
+    $pattern = sprintf('/ --%s[= ](?:\'[^\']*\'|"[^"]*"|\\\\.|[^\s\'"\\\\])+/', preg_quote($option, '/'));
+    $command = (string) preg_replace($pattern, '', $this->formatCommandLine());
     $word = $this->environments->findWord($environment);
     $prefix = '';
 

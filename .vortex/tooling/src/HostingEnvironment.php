@@ -34,7 +34,8 @@ readonly class HostingEnvironment {
    * @param string $name
    *   The name. On Lagoon it is the branch or the pull request.
    * @param string $branch
-   *   The branch or tag that it runs, or an empty string if it runs none.
+   *   The branch or tag that it runs, or an empty string if the hosting gives
+   *   none.
    * @param array<string, string> $variables
    *   The variables that the hosting sets there and the detector reads, keyed
    *   by name.
@@ -90,7 +91,7 @@ readonly class HostingEnvironment {
     $role = $this->getRole();
     $kind = $role === '' ? sprintf('a %s environment', $this->type) : sprintf('the %s environment (%s)', self::LABELS[$role], $role);
 
-    return sprintf('%s: %s, %s', $this->name, $kind, $this->branch === '' ? 'no branch' : 'branch ' . $this->branch);
+    return sprintf('%s: %s%s', $this->name, $kind, $this->branch === '' ? '' : ', branch ' . $this->branch);
   }
 
 }
