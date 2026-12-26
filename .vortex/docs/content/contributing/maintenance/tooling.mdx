@@ -471,6 +471,22 @@ An export's file date is the time in its name, and a pull sets the file date
 to the time of the pull. So write every copy with `saveExport()` or
 `savePulled()`, because the dates tell exports from pulled copies.
 
+To load a dump, use `DumpLoaderTrait` in `src/Command/`. It checks the file
+and runs the database client with the options that keep a dump from running
+shell commands.
+
+### Provision steps
+
+`ProvisionCommand` lists its steps in `listLoadSteps()` and
+`listApplySteps()`. Follow 3 rules when you change them:
+
+- Give every step a contract, because a project's script can replace any
+  step.
+- Put a check that a project must not replace in the contract. The steps
+  `check-config` and `check-status` do nothing else.
+- Read the site's files in `ProvisionCommand::SITE_CODE`, which runs in
+  Drush. The host can lack files that are in the container.
+
 ## Add a Drush listener
 
 Drush discovers listeners only in a project's `drush/Listeners/` directory,
