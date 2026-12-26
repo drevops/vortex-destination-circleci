@@ -118,7 +118,7 @@ class EmailChannel extends Channel {
     $formatted = array_map(static function (string $address): string {
       [$email, $name] = array_map(trim(...), explode('|', $address, 2)) + [1 => ''];
 
-      return $name === '' ? $email : sprintf('"%s" <%s>', $name, $email);
+      return $name === '' ? $email : sprintf('"%s" <%s>', addcslashes($name, '"\\'), $email);
     }, $addresses);
 
     return implode(', ', $formatted);

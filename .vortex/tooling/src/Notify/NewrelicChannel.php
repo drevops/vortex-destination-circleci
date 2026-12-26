@@ -122,10 +122,19 @@ class NewrelicChannel extends Channel {
    *
    * @return string
    *   The ID, or an empty string if there is no such application.
+   *
+   * @throws \RuntimeException
+   *   When New Relic did not answer the request.
    */
   protected function findAppId(string $name): string {
     $url = sprintf('%s/applications.json?filter[name]=%s&exclude_links=true', $this->endpoint, urlencode($name));
-    $applications = $this->http->request('GET', $url, ['Api-Key: ' . $this->userKey])->decode()['applications'] ?? [];
+    $response = $this->http->request('GET', $url, ['Api-Key: ' . $this->userKey]);
+
+    if (!$response->isOk()) {
+      throw new \RuntimeException(sprintf('Failed to find the New Relic application %s. HTTP status: %s', $name, $response->describe()));
+    }
+
+    $applications = $response->decode()['applications'] ?? [];
     $application = is_array($applications) ? reset($applications) : NULL;
     $id = is_array($application) ? $application['id'] ?? '' : '';
 

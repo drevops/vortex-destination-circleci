@@ -130,6 +130,14 @@ class NewrelicChannelTest extends ChannelTestCase {
     $this->assertNotifyFails('Failed to create a deployment notification for application newrelic-project-main with ID 12345678. HTTP status: 500');
   }
 
+  public function testFailedSearch(): void {
+    self::envUnset('VORTEX_NOTIFY_NEWRELIC_APPID');
+    $this->respond(401);
+
+    $this->assertNotifyFails('Failed to find the New Relic application newrelic-project-main. HTTP status: 401');
+    $this->assertCount(1, $this->http->requests);
+  }
+
   public function testMissingUserKey(): void {
     self::envUnset('VORTEX_NOTIFY_NEWRELIC_USER_KEY');
 

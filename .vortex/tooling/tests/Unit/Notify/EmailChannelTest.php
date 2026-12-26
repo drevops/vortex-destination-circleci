@@ -88,6 +88,7 @@ class EmailChannelTest extends ChannelTestCase {
     return [
       'names' => [[$to => 'a@example.com|Jane Doe, b@example.com|John Doe'], '"Jane Doe" <a@example.com>, "John Doe" <b@example.com>', [], 2],
       'no names' => [[$to => 'a@example.com, b@example.com, c@example.com'], 'a@example.com, b@example.com, c@example.com', [], 3],
+      'quote and backslash in a name' => [[$to => 'a@example.com|Jane "JD" Doe\\'], '"Jane \\"JD\\" Doe\\\\" <a@example.com>', [], 1],
       'mixed' => [[$to => 'a@example.com, b@example.com|Jane Doe'], 'a@example.com, "Jane Doe" <b@example.com>', [], 2],
       'extra spaces' => [[$to => '  a@example.com  ,  b@example.com | Jane Doe  '], 'a@example.com, "Jane Doe" <b@example.com>', [], 2],
       'plus sign and subdomain' => [[$to => 'user+tag@mail.example.com|Tagged User'], '"Tagged User" <user+tag@mail.example.com>', [], 1],
