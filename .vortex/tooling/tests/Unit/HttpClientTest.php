@@ -60,7 +60,6 @@ class HttpClientTest extends UnitTestCase {
       'GET' => ['GET', '/a?b=c', NULL, ['method' => 'GET', 'uri' => '/a?b=c', 'body' => '']],
       'POST' => ['POST', '/a', 'text', ['method' => 'POST', 'uri' => '/a', 'body' => 'text']],
       'PUT in lowercase' => ['put', '/a', 'text', ['method' => 'PUT', 'uri' => '/a', 'body' => 'text']],
-      'redirect' => ['GET', '/redirect', NULL, ['method' => 'GET', 'uri' => '/target', 'body' => '']],
     ];
   }
 
@@ -76,6 +75,13 @@ class HttpClientTest extends UnitTestCase {
     $this->assertFalse($response->isOk());
     $this->assertSame([], $response->decode());
     $this->assertSame('404', $response->describe());
+  }
+
+  public function testRedirectIsNotFollowed(): void {
+    $response = (new HttpClient())->request('POST', self::$url . '/redirect', ['Api-Key: secret'], 'text');
+
+    $this->assertFalse($response->isOk());
+    $this->assertSame([307, ''], [$response->status, $response->body]);
   }
 
   public function testNoResponse(): void {

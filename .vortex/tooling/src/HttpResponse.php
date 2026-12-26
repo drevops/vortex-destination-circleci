@@ -29,10 +29,10 @@ class HttpResponse {
    * Checks whether the request succeeded.
    *
    * @return bool
-   *   TRUE if a response arrived and its status is below 400.
+   *   TRUE if a response arrived and its status is 2xx.
    */
   public function isOk(): bool {
-    return $this->error === '' && $this->status < 400;
+    return $this->error === '' && intdiv($this->status, 100) === 2;
   }
 
   /**

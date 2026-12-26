@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling\Notify;
 
 use DrevOps\VortexTooling\HttpClient;
+use DrevOps\VortexTooling\Redactor;
 use DrevOps\VortexTooling\Settings;
 use DrevOps\VortexTooling\Variables;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -284,7 +285,7 @@ abstract class Channel {
   }
 
   /**
-   * Prints a line.
+   * Prints a line, without the credentials of the URLs in it.
    *
    * @param string $format
    *   Format string for sprintf().
@@ -294,7 +295,7 @@ abstract class Channel {
   protected function print(string $format, string|int ...$arguments): void {
     $text = $arguments === [] ? $format : sprintf($format, ...$arguments);
 
-    $this->output->writeln('       ' . OutputFormatter::escape($text));
+    $this->output->writeln('       ' . OutputFormatter::escape(Redactor::redactUrls($text)));
   }
 
 }

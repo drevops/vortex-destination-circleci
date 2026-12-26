@@ -50,6 +50,22 @@ class NotifyCommandTest extends ChannelTestCase {
     $this->assertCount(2, $this->http->requests);
   }
 
+  public function testUrlSecretsAreNotPrinted(): void {
+    self::envSetMultiple([
+      'VORTEX_NOTIFY_CHANNELS' => 'newrelic',
+      'VORTEX_NOTIFY_ENVIRONMENT_URL' => 'https://user:SECRET@example.com',
+      'VORTEX_NOTIFY_LOGIN_URL' => 'https://example.com/user/reset/1/SECRET',
+      'VORTEX_NOTIFY_NEWRELIC_ENABLED' => '1',
+      'VORTEX_NOTIFY_NEWRELIC_USER_KEY' => 'SECRET',
+      'VORTEX_NOTIFY_NEWRELIC_APPID' => '123',
+    ]);
+    $this->respond(201);
+
+    $output = $this->assertNotifies('Environment URL: https://[redacted]@example.com', 'Login URL      : <custom>', '[ OK ] notify-newrelic');
+
+    $this->assertStringNotContainsString('SECRET', $output);
+  }
+
   #[DataProvider('dataProviderFailedChannelDoesNotStopOthers')]
   public function testFailedChannelDoesNotStopOthers(array $variables, array $statuses, array $expected_errors, array $expected_output): void {
     self::envSetMultiple($variables);

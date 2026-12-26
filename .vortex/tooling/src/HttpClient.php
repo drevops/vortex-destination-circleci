@@ -17,6 +17,9 @@ class HttpClient {
   /**
    * Sends a request.
    *
+   * A redirect is returned as the response, because curl repeats custom
+   * headers, such as an API key, on the host it is redirected to.
+   *
    * @param string $method
    *   The method, such as 'GET'.
    * @param string $url
@@ -40,7 +43,7 @@ class HttpClient {
 
     $options = [
       CURLOPT_CUSTOMREQUEST => strtoupper($method) ?: NULL,
-      CURLOPT_FOLLOWLOCATION => TRUE,
+      CURLOPT_FOLLOWLOCATION => FALSE,
       CURLOPT_HTTPHEADER => $headers,
       CURLOPT_RETURNTRANSFER => TRUE,
       CURLOPT_TIMEOUT => self::TIMEOUT,

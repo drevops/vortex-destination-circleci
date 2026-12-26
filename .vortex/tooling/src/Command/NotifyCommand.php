@@ -15,6 +15,7 @@ use DrevOps\VortexTooling\Notify\JiraChannel;
 use DrevOps\VortexTooling\Notify\NewrelicChannel;
 use DrevOps\VortexTooling\Notify\SlackChannel;
 use DrevOps\VortexTooling\Notify\WebhookChannel;
+use DrevOps\VortexTooling\Redactor;
 use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Settings;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -206,14 +207,14 @@ class NotifyCommand extends VortexCommand {
       'PR Number      : ' . ($this->prNumber === '' ? '<none>' : $this->prNumber),
       'Label          : ' . $this->label,
       'Environment URL: ' . $this->environmentUrl,
-      'Login URL      : ' . ($this->loginUrl === '' ? $this->environmentUrl . '/user/login' : $this->loginUrl),
+      'Login URL      : ' . ($this->loginUrl === '' ? $this->environmentUrl . '/user/login' : '<custom>'),
       'Deployment log : ' . $log,
       'Event          : ' . $this->event,
       'Channels       : ' . implode(', ', $this->enabled),
     ];
 
     foreach ($lines as $line) {
-      $this->output->writeln('       ' . OutputFormatter::escape($line));
+      $this->output->writeln('       ' . OutputFormatter::escape(Redactor::redactUrls($line)));
     }
   }
 
