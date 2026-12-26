@@ -31,6 +31,16 @@ abstract class CustomizerCommand extends VortexCommand {
   const ASSET = 'customizer.phar';
 
   /**
+   * Largest customizer to download, in bytes.
+   */
+  const MAX_CUSTOMIZER_BYTES = 100 * 1024 * 1024;
+
+  /**
+   * Largest list of checksums to download, in bytes.
+   */
+  const MAX_CHECKSUMS_BYTES = 1024 * 1024;
+
+  /**
    * Exit code of the customizer when a person cancels it.
    */
   const EXIT_CANCELLED = 10;
@@ -344,7 +354,7 @@ abstract class CustomizerCommand extends VortexCommand {
    */
   protected function download(string $path): void {
     try {
-      $response = $this->http->download($this->url, $path);
+      $response = $this->http->downloadPublic($this->url, $path, self::MAX_CUSTOMIZER_BYTES);
 
       if (!$response->isOk()) {
         throw new \RuntimeException(sprintf('The customizer could not be downloaded from %s: %s.', Redactor::redactUrls($this->url), $response->describe()));
@@ -385,7 +395,7 @@ abstract class CustomizerCommand extends VortexCommand {
     $checksums_path = $path . '.sha256';
 
     try {
-      $response = $this->http->download($this->checksumsUrl, $checksums_path);
+      $response = $this->http->downloadPublic($this->checksumsUrl, $checksums_path, self::MAX_CHECKSUMS_BYTES);
       $checksums = $response->isOk() ? (string) file_get_contents($checksums_path) : '';
     }
     finally {

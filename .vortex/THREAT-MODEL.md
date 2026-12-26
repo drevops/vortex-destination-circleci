@@ -100,6 +100,15 @@ None stated by the owners.
   `checkLevel()` sees only the changes that a step declares, so a script of a
   command with the approval level `none` runs without an approval. The output
   of a script is printed as it is, without the redaction of I2.
+  `vortex setup` and `vortex upgrade` download the customizer, a PHAR, and run
+  it on the host. P3 controls the responses. `VORTEX_CUSTOMIZER_PATH`,
+  `VORTEX_CUSTOMIZER_URL` and `VORTEX_CUSTOMIZER_CHECKSUMS_URL` are accepted
+  from the committed `.env`, so whoever writes it chooses the customizer that
+  runs. In a terminal, without `--prompts` and without project scripts, the
+  customizer asks for the approval instead of `Approval::request()`.
+  `VortexCommand::WITHOUT_STARTUP` lists the commands, `setup` included, that
+  continue after I1 finds a refused value. An approval in `.env` is still
+  ignored there.
 - invariants:
   - I1 A command stops when the committed `.env` holds an approval, a production
     source or a value that turns sanitization off. Enforced:
@@ -136,6 +145,8 @@ None stated by the owners.
   - I21 A request with credentials reaches only the configured host, because
     redirects are not followed. Enforced: `.vortex/tooling/src/HttpClient.php`
     `HttpClient::request()` and `HttpClient::download()`.
+    `HttpClient::downloadPublic()` follows up to 5 redirects and sends no custom
+    headers.
   - I22 The project's scripts run only after the decision and the approval, and
     never get the approval of `--yes`. `VORTEX_YES` from the shell,
     `.env.local`, CI or hosting still reaches them. Enforced:
@@ -146,9 +157,16 @@ None stated by the owners.
     `.vortex/tooling/src/FtpClient.php` `FtpClient::getOptions()`, and
     `.vortex/tooling/src/Command/PullDbFtpCommand.php`
     `PullDbFtpCommand::usePlace()`.
-- sinks: Drush commands, the project's scripts, which run with Bash or PHP and
-  get every variable, credentials included, HTTP requests with credentials,
-  FTP transfers, database copies written to disk, email, terminal and CI log
+  - I25 A downloaded customizer runs only when its SHA-256 matches the published
+    checksum, unless `--allow-unverified-customizer` or
+    `VORTEX_CUSTOMIZER_ALLOW_UNVERIFIED` turns the check off. The variable has
+    no effect in the committed `.env`. Enforced:
+    `.vortex/tooling/src/Command/CustomizerCommand.php`
+    `CustomizerCommand::download()` and `CustomizerCommand::startup()`.
+- sinks: the downloaded customizer, which runs with every variable, Drush
+  commands, the project's scripts, which run with Bash or PHP and get every
+  variable, credentials included, HTTP requests with credentials, FTP
+  transfers, database copies written to disk, email, terminal and CI log
   output, which includes the typed command line when Docker is missing. The
   `cli` container receives every variable of `.env` and `.env.local`, and the
   shell's `VORTEX_*`, `DRUPAL_*`, `ENVIRONMENT_*` and `LOCALDEV_URL`, except
