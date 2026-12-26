@@ -109,31 +109,61 @@ abstract class VortexCommand extends Command {
   }
 
   /**
+   * Gets every group of settings that the command reads.
+   *
+   * @return list<\DrevOps\VortexTooling\Settings>
+   *   The command's own settings first, then those of its parts.
+   */
+  public function getAllSettings(): array {
+    return [$this->settings];
+  }
+
+  /**
    * {@inheritdoc}
    */
   protected function configure(): void {
     $this->settings = new Settings($this);
-    $this->getDefinition()->addOptions($this->settings->createOptions());
     $this->addOption('dry-run', NULL, InputOption::VALUE_NONE, 'Show what would run, and change nothing');
 
     $lines = [];
 
-    foreach ($this->settings->all() as $name => $setting) {
-      $default = $this->settings->getDefault($name);
+    foreach ($this->getAllSettings() as $settings) {
+      $this->getDefinition()->addOptions($settings->createOptions());
 
-      $note = match (TRUE) {
-        $default === NULL => $setting->isSecret() ? 'Required, secret' : 'Required',
-        $setting->isSecret() => 'Secret',
-        $default === '' => 'Default: empty',
-        default => 'Default: ' . $default,
-      };
-
-      $lines[] = sprintf('  <info>%s</info>' . PHP_EOL . '    %s. %s', $setting->variable, OutputFormatter::escape($setting->description), OutputFormatter::escape($note));
+      foreach ($settings->all() as $name => $setting) {
+        $lines[$setting->variable] ??= $this->describeSetting($setting, $settings->getDefault($name));
+      }
     }
 
     if ($lines !== []) {
       $this->setHelp($this->getDescription() . PHP_EOL . PHP_EOL . '<comment>Settings:</comment>' . PHP_EOL . implode(PHP_EOL, $lines));
     }
+  }
+
+  /**
+   * Describes a setting for the command's help.
+   *
+   * @param \DrevOps\VortexTooling\Setting $setting
+   *   The setting.
+   * @param string|null $default
+   *   The default, or NULL if the setting is required.
+   *
+   * @return string
+   *   The formatted text.
+   */
+  protected function describeSetting(Setting $setting, ?string $default): string {
+    $note = match (TRUE) {
+      $default === NULL => $setting->isSecret() ? 'Required, secret' : 'Required',
+      $setting->isSecret() => 'Secret',
+      $default === '' => 'Default: empty',
+      default => 'Default: ' . $default,
+    };
+
+    if ($setting->fallbacks !== []) {
+      $note .= '. Also read from: ' . implode(', ', $setting->fallbacks);
+    }
+
+    return sprintf('  <info>%s</info>' . PHP_EOL . '    %s. %s', $setting->variable, OutputFormatter::escape($setting->description), OutputFormatter::escape($note));
   }
 
   /**
@@ -220,10 +250,8 @@ abstract class VortexCommand extends Command {
    *   The exit code.
    */
   protected function fail(string ...$problems): int {
-    $error_output = $this->output instanceof ConsoleOutputInterface ? $this->output->getErrorOutput() : $this->output;
-
     foreach ($problems as $problem) {
-      $error_output->writeln(sprintf('<fg=red>[FAIL] %s</>', OutputFormatter::escape($problem)));
+      $this->printError('[FAIL] ' . $problem);
     }
 
     return self::FAILURE;
@@ -251,6 +279,17 @@ abstract class VortexCommand extends Command {
     }
 
     return $problems;
+  }
+
+  /**
+   * Prints a line to the error output.
+   *
+   * @param string $text
+   *   The text.
+   */
+  protected function printError(string $text): void {
+    $error_output = $this->output instanceof ConsoleOutputInterface ? $this->output->getErrorOutput() : $this->output;
+    $error_output->writeln(sprintf('<fg=red>%s</>', OutputFormatter::escape($text)));
   }
 
   /**
@@ -339,13 +378,15 @@ abstract class VortexCommand extends Command {
    *   The work. It throws an exception to fail the step.
    * @param string $changes
    *   What the step changes, such as 'the database'. Empty if nothing.
+   * @param bool $independent
+   *   Whether the later steps run even if this one fails.
    */
-  protected function step(string $name, string $description, \Closure $run, string $changes = ''): void {
+  protected function step(string $name, string $description, \Closure $run, string $changes = '', bool $independent = FALSE): void {
     if (isset($this->steps[$name])) {
       throw new \LogicException(sprintf('The step "%s" is already defined.', $name));
     }
 
-    $this->steps[$name] = new Step($name, $description, $run, $changes);
+    $this->steps[$name] = new Step($name, $description, $run, $changes, $independent);
   }
 
   /**
@@ -424,9 +465,14 @@ abstract class VortexCommand extends Command {
   }
 
   /**
-   * Runs the steps in order, and stops at the first one that fails.
+   * Runs the steps in order.
+   *
+   * A failed step stops the command, except an independent one. That one fails
+   * the command after the last step.
    */
   protected function runSteps(): void {
+    $failed = [];
+
     foreach ($this->steps as $step) {
       $this->output->writeln(sprintf('<fg=blue>[TASK] %s</>', OutputFormatter::escape($step->description)));
 
@@ -436,10 +482,21 @@ abstract class VortexCommand extends Command {
       catch (\Throwable $throwable) {
         $this->output->writeln(sprintf('<fg=red>[FAIL] %s</>', $step->name));
 
-        throw $throwable;
+        if (!$step->independent) {
+          throw $throwable;
+        }
+
+        $this->printError($throwable->getMessage());
+        $failed[] = $step->name;
+
+        continue;
       }
 
       $this->output->writeln(sprintf('<fg=green>[ OK ] %s</>', $step->name));
+    }
+
+    if ($failed !== []) {
+      throw new \RuntimeException(sprintf('Failed: %s.', implode(', ', $failed)));
     }
   }
 

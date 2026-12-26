@@ -42,7 +42,7 @@ class ShowVariablesCommand extends VortexCommand {
 
     foreach ($names as $name) {
       [$setting, $default] = $declared[$name] ?? [NULL, NULL];
-      $variable = $this->variables->get($name) ?? ($default === NULL ? NULL : new Variable($default, 'default'));
+      $variable = ($setting instanceof Setting ? $setting->findValue($this->variables) : $this->variables->get($name)) ?? ($default === NULL ? NULL : new Variable($default, 'default'));
 
       $value = $this->formatValue($name, $variable, $setting);
       $table->addRow([$name, $variable->source ?? '-', OutputFormatter::escape($value)]);
@@ -65,8 +65,10 @@ class ShowVariablesCommand extends VortexCommand {
         continue;
       }
 
-      foreach ($command->getSettings()->all() as $property => $setting) {
-        $declared[$setting->variable] = [$setting, $command->getSettings()->getDefault($property)];
+      foreach ($command->getAllSettings() as $settings) {
+        foreach ($settings->all() as $property => $setting) {
+          $declared[$setting->variable] ??= [$setting, $settings->getDefault($property)];
+        }
       }
     }
 
@@ -90,7 +92,7 @@ class ShowVariablesCommand extends VortexCommand {
     return match (TRUE) {
       !$variable instanceof Variable => '(not set)',
       $variable->value === '' => '(empty)',
-      $setting?->isSecret() || Redactor::isSecretName($name) => Redactor::REPLACEMENT,
+      $setting instanceof Setting ? $setting->isSecret() : Redactor::isSecretName($name) => Redactor::REPLACEMENT,
       default => Redactor::redactUrls($variable->value),
     };
   }

@@ -33,6 +33,7 @@ The following table lists the contents of `.vortex/tooling/`:
 | `src/vortex`, `src/*.php` | The `vortex` application's entry point and its shared classes |
 | `src/Command/` | The `vortex` commands, 1 class per command |
 | `src/Decision/` | The decision about each command, and the approval that it needs |
+| `src/Notify/` | The channels of `vortex notify`, 1 class per channel |
 | `src/Drush/` | PHP classes in the `DrevOps\VortexTooling\Drush` namespace behind the project's Drush listeners |
 | `tests/Drush/` | PHPUnit tests covering the classes in `src/Drush/` |
 | `vendored/` | Files copied unchanged from upstream releases, with `manifest.json` recording where each came from; see [Vendored files](#vendored-files) |
@@ -40,7 +41,7 @@ The following table lists the contents of `.vortex/tooling/`:
 | `README.md` | The package readme, which ships with the scripts |
 | `tests/Unit/` | PHPUnit unit tests covering the shipped scripts |
 | `tests/Self/`, `tests/Traits/`, `tests/Fixtures/` | The mocking infrastructure that the unit tests use, and its own tests |
-| `playground/` | Manual scripts that hit live services, such as the Acquia and Lagoon database fetches; not automated |
+| `playground/` | Manual scripts that hit live services, such as the notification channels and the Acquia and Lagoon database fetches; not automated |
 | `phpcs.xml`, `phpstan.neon`, `rector.php`, `check-no-exit.php` | The lint configuration and checks |
 | `phpunit.xml` | The PHPUnit configuration |
 
@@ -144,13 +145,19 @@ class ExampleCommand extends VortexCommand {
   `--to=depot --to=depot2` gives the same list as `--to=depot,depot2`.
 - The property's default is the shipped default. A property without a
   default is required.
-- Set `secret: TRUE` when the value is a secret and the variable's name
-  doesn't show it. Names with words such as `PASS` or `KEY` are hidden
-  already.
+- Names with words such as `PASS` or `KEY` are hidden. Set `secret: TRUE` to
+  hide a value whose name doesn't show that it's a secret, or `FALSE` to
+  show one whose name only looks like it.
+- Name other variables in `fallbacks` when they can give the value too. The
+  first one that isn't empty is used when the setting's own variable is
+  unset or empty.
 - `collectFacts()` returns what the [decision](#decision-and-approval)
   depends on. A command that only prints information leaves it out.
 - `handle()` lists the steps, and each step does its work when it runs. Name
   what a step changes in `changes`, so the command prints its steps first.
+- A failed step stops the command. Set `independent: TRUE` on a step that
+  the later steps don't need: they still run, and the command fails at the
+  end.
 
 `VortexCommand` runs these stages in the same order for every command:
 
@@ -225,6 +232,30 @@ To change a decision:
 
    The test names the first combination that has no row or a different
    decision, and every row that no combination uses.
+
+### Notification channels
+
+`vortex notify` runs 1 independent step per channel, so a channel that fails
+doesn't stop the others. Each channel is a class in `src/Notify/` that
+extends `Channel` and declares its own `#[Setting]` properties. A channel
+checks its settings only when it applies to the deployment.
+
+To add a channel:
+
+1. Create the class in `src/Notify/` and send the message in `send()`. Throw
+   an exception when the message isn't accepted.
+2. Declare a property of `Channel`, such as `$label`, again to give it the
+   channel's variable, with the shared variable in `fallbacks`.
+3. Add the channel to the constructor of `src/Command/NotifyCommand.php`.
+4. Add its tests to `tests/Unit/Notify/`.
+5. Send a real message with the playground script:
+
+   ```shell
+   VORTEX_NOTIFY_SLACK_WEBHOOK=WEBHOOK_URL \
+     .vortex/tooling/playground/notify.php slack
+   ```
+
+   The header of the script lists the settings that each channel needs.
 
 ### Places
 

@@ -31,8 +31,11 @@ class Setting {
    *   Values set by command line options that take none, keyed by option name.
    * @param array<string, string> $shortcuts
    *   The 1-letter forms of the options, keyed by option name.
-   * @param bool $secret
-   *   Whether the value is a secret that the variable's name does not reveal.
+   * @param bool|null $secret
+   *   Whether the value is a secret, or NULL to tell by the variable's name.
+   * @param list<string> $fallbacks
+   *   Variables that give the value, in this order, when the setting's own
+   *   variable is unset or empty.
    */
   public function __construct(
     public readonly string $variable,
@@ -40,8 +43,37 @@ class Setting {
     public readonly ?string $option = NULL,
     public readonly array $flags = [],
     public readonly array $shortcuts = [],
-    protected bool $secret = FALSE,
+    protected ?bool $secret = NULL,
+    public readonly array $fallbacks = [],
   ) {}
+
+  /**
+   * Finds the value in the variables.
+   *
+   * @param \DrevOps\VortexTooling\Variables $variables
+   *   The variables.
+   *
+   * @return \DrevOps\VortexTooling\Variable|null
+   *   The value, or NULL if there is none. The source of a fallback's value is
+   *   the name of the fallback.
+   */
+  public function findValue(Variables $variables): ?Variable {
+    $variable = $variables->get($this->variable);
+
+    if ($this->fallbacks === [] || ($variable->value ?? '') !== '') {
+      return $variable;
+    }
+
+    foreach ($this->fallbacks as $fallback) {
+      $value = $variables->get($fallback)->value ?? '';
+
+      if ($value !== '') {
+        return new Variable($value, $fallback);
+      }
+    }
+
+    return NULL;
+  }
 
   /**
    * Checks whether the value must never be printed.
@@ -50,7 +82,7 @@ class Setting {
    *   TRUE if the value is a secret.
    */
   public function isSecret(): bool {
-    return $this->secret || Redactor::isSecretName($this->variable);
+    return $this->secret ?? Redactor::isSecretName($this->variable);
   }
 
 }

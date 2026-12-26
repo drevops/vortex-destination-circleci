@@ -507,6 +507,25 @@ class VortexCommandTest extends CommandTestCase {
     $this->assertStringNotContainsString('went on', $tester->getDisplay());
   }
 
+  public function testIndependentStepDoesNotStopCommand(): void {
+    self::envSet('VORTEX_EXAMPLE_PLACE', 'here');
+
+    $command = new ExampleCommand(stepsCallback: function (): void {
+      // @phpstan-ignore-next-line
+      $this->step('break', 'Break it', fn(): never => throw new \RuntimeException('It <info>broke</info>.'), independent: TRUE);
+      // @phpstan-ignore-next-line
+      $this->step('after', 'Go on', fn() => $this->output->writeln('went on'));
+    });
+
+    $tester = $this->runCommand(['command' => 'example'], $command);
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertStringContainsString('[FAIL] break', $tester->getDisplay());
+    $this->assertStringContainsString('[ OK ] after', $tester->getDisplay());
+    $this->assertStringContainsString('It <info>broke</info>.', $tester->getErrorOutput());
+    $this->assertStringContainsString('Failed: break.', $tester->getErrorOutput());
+  }
+
   public function testDuplicateStep(): void {
     self::envSet('VORTEX_EXAMPLE_PLACE', 'here');
 

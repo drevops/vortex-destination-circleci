@@ -36,6 +36,7 @@ libraries it uses. Run it from your project's root directory:
 vendor/bin/vortex list                 # List the commands
 vendor/bin/vortex show variables       # Print every value and its source
 vendor/bin/vortex help show variables  # Show a command's help
+vendor/bin/vortex notify slack,email   # Tell people about a deployment
 ```
 
 Type command names in full. An abbreviation such as `vortex show` stops with
@@ -52,7 +53,8 @@ A command takes each of its settings from the first place that has it:
 5. The default that ships with the command
 
 An empty value counts as a value. `VORTEX_EXAMPLE=` in `.env.local` hides
-the value in `.env` and turns the setting off.
+the value in `.env` and turns the setting off. A setting whose help says
+"Also read from" takes the first variable that isn't empty instead.
 
 `vortex show variables` prints the variables that start with `VORTEX_` and
 hides secrets.

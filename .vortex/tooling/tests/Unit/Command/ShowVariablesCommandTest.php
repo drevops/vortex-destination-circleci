@@ -42,14 +42,28 @@ class ShowVariablesCommandTest extends CommandTestCase {
       'VORTEX_TEST_B' => ['.env.local', 'b-local'],
       'VORTEX_TEST_C' => ['shell', 'c-shell'],
       'VORTEX_YES' => ['default', '0'],
-    ], $this->showVariables(new ExampleCommand()));
+    ], $this->showVariables(TRUE, new ExampleCommand()));
+  }
+
+  public function testSettingsOfChannels(): void {
+    self::envSetMultiple(['VORTEX_NOTIFY_LABEL' => 'main', 'VORTEX_NOTIFY_SLACK_LABEL' => '', 'GITHUB_TOKEN' => 'hidden', 'VORTEX_NOTIFY_WEBHOOK_METHOD' => 'PUT']);
+
+    $rows = $this->showVariables(FALSE);
+
+    $this->assertSame(['shell', 'main'], $rows['VORTEX_NOTIFY_LABEL']);
+    $this->assertSame(['VORTEX_NOTIFY_LABEL', 'main'], $rows['VORTEX_NOTIFY_SLACK_LABEL']);
+    $this->assertSame(['VORTEX_NOTIFY_LABEL', 'main'], $rows['VORTEX_NOTIFY_GITHUB_ENVIRONMENT_TYPE']);
+    $this->assertSame(['GITHUB_TOKEN', '[redacted]'], $rows['VORTEX_NOTIFY_GITHUB_TOKEN']);
+    $this->assertSame(['shell', 'PUT'], $rows['VORTEX_NOTIFY_WEBHOOK_METHOD']);
+    $this->assertSame(['default', '[redacted]'], $rows['VORTEX_NOTIFY_WEBHOOK_HEADERS']);
+    $this->assertSame(['-', '(not set)'], $rows['VORTEX_NOTIFY_SLACK_WEBHOOK']);
   }
 
   #[DataProvider('dataProviderValues')]
   public function testValues(string $name, string $value, string $expected): void {
     self::envSet($name, $value);
 
-    $this->assertSame(['shell', $expected], $this->showVariables()[$name]);
+    $this->assertSame(['shell', $expected], $this->showVariables(TRUE)[$name]);
   }
 
   public static function dataProviderValues(): array {
@@ -76,20 +90,29 @@ class ShowVariablesCommandTest extends CommandTestCase {
   /**
    * Runs 'show variables' and reads its table.
    *
+   * @param bool $only_set
+   *   Whether to leave out the unset settings of the shipped commands.
+   * @param \DrevOps\VortexTooling\Tests\Fixtures\Command\ExampleCommand ...$commands
+   *   Commands to add to the application.
+   *
    * @return array<string, array{string, string}>
    *   Source and value, keyed by variable name.
    */
-  protected function showVariables(ExampleCommand ...$commands): array {
+  protected function showVariables(bool $only_set, ExampleCommand ...$commands): array {
     $tester = $this->runCommand(['command' => 'show variables'], ...$commands);
 
     $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
     $this->assertStringNotContainsString('hidden', $tester->getDisplay());
 
-    preg_match_all('/^\s*(VORTEX_\w+)\s+(shell|\.env\.local|\.env|default|-)\s(.*)$/m', $tester->getDisplay(), $matches, PREG_SET_ORDER);
+    preg_match_all('/^\s*(VORTEX_\w+)\s+(shell|\.env\.local|\.env|default|-|[A-Z_]+)\s(.*)$/m', $tester->getDisplay(), $matches, PREG_SET_ORDER);
 
     $rows = [];
 
     foreach ($matches as $match) {
+      if ($only_set && str_starts_with($match[1], 'VORTEX_NOTIFY_') && in_array($match[2], ['default', '-'], TRUE)) {
+        continue;
+      }
+
       $rows[$match[1]] = [$match[2], trim($match[3])];
     }
 
