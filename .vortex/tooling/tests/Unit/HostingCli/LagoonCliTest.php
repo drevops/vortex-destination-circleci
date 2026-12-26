@@ -142,7 +142,7 @@ class LagoonCliTest extends HostingCliTestCase {
       'data' => [
         ['name' => 'main', 'deploytype' => 'branch', 'environmenttype' => 'production'],
         ['name' => 'pr-1', 'deploytype' => 'pullrequest', 'environmenttype' => 'development'],
-        ['name' => 'live', 'deploytype' => 'promote', 'environmenttype' => 'development'],
+        ['name' => 'live', 'deploytype' => 'PROMOTE', 'environmenttype' => 'PRODUCTION'],
       ],
     ]);
 
@@ -153,6 +153,7 @@ class LagoonCliTest extends HostingCliTestCase {
     $this->assertSame(['main', 'pr-1', 'live'], array_column($environments, 'id'));
     $this->assertSame(['main', '', ''], array_column($environments, 'branch'));
     $this->assertSame(['LAGOON_KUBERNETES' => 'lagoon', 'LAGOON_ENVIRONMENT_TYPE' => 'production', 'LAGOON_GIT_BRANCH' => 'main'], $environments[0]->variables);
+    $this->assertSame(['production', 'development', 'production'], array_column(array_column($environments, 'variables'), 'LAGOON_ENVIRONMENT_TYPE'));
   }
 
   public function testListEnvironmentsOfEmptyProject(): void {

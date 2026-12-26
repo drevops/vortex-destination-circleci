@@ -103,11 +103,12 @@ class LagoonCli extends HostingCli {
       }
 
       // Only a deployed branch gives its name to the environment.
-      $branch = in_array($row['deploytype'] ?? '', ['pullrequest', 'promote'], TRUE) ? '' : $name;
+      $deploy_type = is_string($row['deploytype'] ?? NULL) ? strtolower($row['deploytype']) : '';
+      $branch = in_array($deploy_type, ['pullrequest', 'promote'], TRUE) ? '' : $name;
 
       $environments[] = new HostingEnvironment($name, $name, $branch, [
         'LAGOON_KUBERNETES' => 'lagoon',
-        'LAGOON_ENVIRONMENT_TYPE' => $type,
+        'LAGOON_ENVIRONMENT_TYPE' => strtolower($type),
         'LAGOON_GIT_BRANCH' => $name,
       ]);
     }
