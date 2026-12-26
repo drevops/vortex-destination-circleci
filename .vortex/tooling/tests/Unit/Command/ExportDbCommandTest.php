@@ -192,7 +192,7 @@ class ExportDbCommandTest extends CommandTestCase {
 
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringContainsString('drush failed', $tester->getDisplay(), 'The error of Drush is printed.');
-    $this->assertStringContainsString("Cannot read the site's database: Drush failed with exit code 3.", $tester->getErrorOutput());
+    $this->assertStringContainsString('Drush command "sql:query" failed with exit code 3.', $tester->getErrorOutput());
   }
 
   #[DataProvider('dataProviderFailedExportLeavesNothing')]

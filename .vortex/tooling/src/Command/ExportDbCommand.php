@@ -203,17 +203,7 @@ class ExportDbCommand extends VortexCommand {
    *   TRUE if it has.
    */
   protected function hasTables(): bool {
-    $tables = '';
-
-    $process = $this->streamProcess($this->getDrushCommand('sql:query', 'SHOW TABLES'), $this->variables->all(), static function (string $data) use (&$tables): void {
-      $tables .= $data;
-    });
-
-    if (!$process->isSuccessful()) {
-      throw new \RuntimeException(sprintf("Cannot read the site's database: Drush failed with exit code %d.", $process->getExitCode()));
-    }
-
-    return trim($tables) !== '';
+    return trim($this->drushQuietly('sql:query', 'SHOW TABLES')) !== '';
   }
 
   /**
