@@ -171,13 +171,15 @@ The command checks the file before it drops anything. It stops when the
 file:
 
 - Is missing, unreadable, or empty.
-- Isn't plain SQL. Unpack a compressed dump first.
+- Isn't plain SQL, such as an error page in HTML. Unpack a compressed dump
+  first.
 - Has `sanitized` in its copy name but is incomplete. A dump with another
   name has no sign that it's complete, so the command can't check that.
 
-When the database client has a sandbox mode, or can turn system commands
-off, a dump can't run shell commands. The command prints which protection it
-uses.
+A dump can't run shell commands: the database client runs with
+`--binary-mode`, and with `--sandbox` or `--system-command=OFF` when it has
+that option. The command stops before it drops anything when the client has
+no `--binary-mode`.
 
 The name of the loaded file is kept in the `vortex_copy` table.
 

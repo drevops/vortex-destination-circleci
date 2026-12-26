@@ -41,6 +41,14 @@ class ImportDbCommandTest extends CommandTestCase {
 
   const LAGOON = ['LAGOON_KUBERNETES' => 'cluster', 'LAGOON_ENVIRONMENT_TYPE' => 'production', 'LAGOON_GIT_BRANCH' => 'main', 'VORTEX_DB_DIR' => './.data'];
 
+  public static function setUpBeforeClass(): void {
+    parent::setUpBeforeClass();
+
+    // PHP keeps the function that the first call of time() in a class found, so
+    // the mock has to exist before CopyWriter runs in any test.
+    self::defineFunctionMock('DrevOps\\VortexTooling', 'time');
+  }
+
   protected function setUp(): void {
     parent::setUp();
 
@@ -98,7 +106,7 @@ class ImportDbCommandTest extends CommandTestCase {
     file_put_contents("database.json", json_encode($database));
     PHP);
 
-    file_put_contents('client-help.txt', "  --force\n  --sandbox  Disallow commands that access the file system\n");
+    file_put_contents('client-help.txt', "  --binary-mode\n  --sandbox  Disallow commands that access the file system\n");
     file_put_contents('database.json', json_encode(self::RUNNING));
   }
 
@@ -147,7 +155,7 @@ class ImportDbCommandTest extends CommandTestCase {
     $tester = $this->import(['form' => self::RAW]);
 
     $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
-    $this->assertSame(['sql:connect', 'sql:drop', 'sql:connect', 'mysql ["--user=drupal","--password=SEC RET","--database=site","--sandbox"]', 'sql:query', 'sql:query', 'sql:query', 'sql:query'], file('calls.log', FILE_IGNORE_NEW_LINES));
+    $this->assertSame(['sql:connect', 'sql:drop', 'sql:connect', 'mysql ["--user=drupal","--password=SEC RET","--database=site","--binary-mode","--sandbox"]', 'sql:query', 'sql:query', 'sql:query', 'sql:query'], file('calls.log', FILE_IGNORE_NEW_LINES));
   }
 
   #[DataProvider('dataProviderClient')]
@@ -160,15 +168,25 @@ class ImportDbCommandTest extends CommandTestCase {
     $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
     $this->assertStringContainsString('mysql ["--user=drupal","--password=SEC RET","--database=site"' . $expected_arguments . "]\n", (string) file_get_contents('calls.log'));
     $this->assertStringContainsString($expected_output, $tester->getDisplay());
-    $this->assertStringNotContainsString('--force', $tester->getDisplay());
   }
 
   public static function dataProviderClient(): array {
     return [
-      'MariaDB' => ["  --force\n  --sandbox  Disallow commands\n", ',"--sandbox"', 'The database client runs with --sandbox'],
-      'MySQL' => ["  --force\n  --system-command  Enable or disable the system command\n", ',"--system-command=OFF"', 'The database client runs with --system-command=OFF'],
-      'older client' => ["  --force\n", '', 'This database client cannot stop a dump from running shell commands.'],
+      'MariaDB' => ["  --binary-mode\n  --sandbox  Disallow commands\n", ',"--binary-mode","--sandbox"', 'The database client runs with --binary-mode --sandbox, so'],
+      'MySQL' => ["  --binary-mode\n  --system-command  Enable or disable the system command\n", ',"--binary-mode","--system-command=OFF"', 'The database client runs with --binary-mode --system-command=OFF, so'],
+      'older client' => ["  --binary-mode\n", ',"--binary-mode"', 'The database client runs with --binary-mode, so'],
     ];
+  }
+
+  public function testClientWithoutProtection(): void {
+    $this->createCopies();
+    file_put_contents('client-help.txt', "  --sandbox\n");
+
+    $tester = $this->import(['form' => self::RAW]);
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertStringContainsString('The database client has no option --binary-mode, so a dump could run shell commands.', $tester->getErrorOutput());
+    $this->assertSame(self::RUNNING, $this->readDatabase());
   }
 
   public function testOnHost(): void {
@@ -228,6 +246,9 @@ class ImportDbCommandTest extends CommandTestCase {
       'incomplete copy pulled last' => [[], [$sanitized => self::SQL], 'is not complete: it does not end with the last line of a sanitized dump.'],
       'compressed file' => [['form' => './client.sql.gz'], ['client.sql.gz' => gzencode(self::SQL)], './client.sql.gz is not plain SQL. If it is compressed, unpack it first.'],
       'UTF-16' => [['form' => './client.sql'], ['client.sql' => "\xff\xfeS\0Q\0L\0"], './client.sql is not plain SQL.'],
+      'HTML page' => [['form' => './client.sql'], ['client.sql' => "\n<html>Access denied</html>"], './client.sql is not plain SQL. It looks like HTML, XML or JSON.'],
+      'XML with a byte order mark' => [['form' => './client.sql'], ['client.sql' => "\xEF\xBB\xBF<?xml version=\"1.0\"?><Error/>"], './client.sql is not plain SQL. It looks like HTML, XML or JSON.'],
+      'JSON' => [['form' => './client.sql'], ['client.sql' => '{"error": "denied"}'], './client.sql is not plain SQL. It looks like HTML, XML or JSON.'],
       'copy of another dataset' => [['form' => 'db2.prod.raw.20261225-091500.sql'], ['.data/db2.prod.raw.20261225-091500.sql' => self::SQL], 'is a copy of "db2", not of "db".'],
       'image' => [['form' => 'image', 'copy' => 'org/image'], [], 'Only a dump can be loaded, not a database image.'],
       '2 copies' => [['form' => 'a.sql', 'copy' => 'b.sql'], [], 'Only 1 copy can be loaded, but 2 were given: a.sql and b.sql.'],
