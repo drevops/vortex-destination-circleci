@@ -53,7 +53,7 @@ abstract class CommandTestCase extends UnitTestCase {
     $application->addCommands($commands);
 
     $tester = new ApplicationTester($application);
-    $tester->run($input, ['capture_stderr_separately' => TRUE]);
+    $tester->run($input, ['capture_stderr_separately' => TRUE, 'decorated' => FALSE]);
 
     return $tester;
   }
