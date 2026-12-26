@@ -34,7 +34,7 @@ class ExampleCommand extends VortexCommand {
   #[Setting('VORTEX_EXAMPLE_TABLES', 'Tables to leave out')]
   protected array $tables = ['cache', 'sessions'];
 
-  #[Setting('VORTEX_EXAMPLE_PIN', 'Number to unlock the place', secret: TRUE)]
+  #[Setting('VORTEX_EXAMPLE_PIN', 'Number to unlock the place', option: 'pin', secret: TRUE)]
   protected int $pin = 1234;
 
   /**

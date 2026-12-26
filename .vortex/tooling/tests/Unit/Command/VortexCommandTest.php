@@ -687,6 +687,8 @@ class VortexCommandTest extends CommandTestCase {
       'image' => ['pull db', [], [], $image, $message . 'pull db'],
       'image with options' => ['pull db', ['--region' => 'a b', '--yes' => TRUE], [], $image, $message . "pull db --region='a b' --yes"],
       'credentials stay hidden' => ['pull db', ['--region' => 'https://u:p@host'], [], $image, $message . "pull db --region='https://[redacted]@host'"],
+      'secret stays hidden' => ['pull db', ['--pin' => '5678', '--yes' => TRUE], [], $image, $message . 'pull db --pin=[redacted] --yes'],
+      'quoted secret stays hidden' => ['pull db', ['--pin' => ' 5678'], [], $image, $message . 'pull db --pin=[redacted]'],
       'sanitizing' => ['pull db', [], [], $origin, $sanitize . " To run it on the host:\n\n  vendor/bin/vortex pull db"],
       'sanitizing on hosting, which has no host' => ['pull db', [], ['AH_SITE_ENVIRONMENT' => 'dev'], $origin, $sanitize],
     ];

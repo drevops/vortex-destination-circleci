@@ -435,12 +435,22 @@ abstract class VortexCommand extends Command {
    * Formats the command line that was typed.
    *
    * @return string
-   *   The command line, with the credentials of URLs hidden.
+   *   The command line, with secrets hidden.
    */
   protected function formatCommandLine(): string {
     $name = (string) $this->getName();
     // The input quotes a name of several words as 1 argument.
     $arguments = str_replace(escapeshellarg($name), $name, (string) $this->input);
+
+    foreach ($this->settings->all() as $setting) {
+      if ($setting->option === NULL || !$setting->isSecret()) {
+        continue;
+      }
+
+      foreach (array_filter((array) $this->input->getOption($setting->option), is_string(...)) as $value) {
+        $arguments = str_replace([escapeshellarg($value), $value], Redactor::REPLACEMENT, $arguments);
+      }
+    }
 
     return Redactor::redactUrls('vendor/bin/vortex ' . $arguments);
   }

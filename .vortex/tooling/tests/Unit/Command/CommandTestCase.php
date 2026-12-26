@@ -94,7 +94,7 @@ abstract class CommandTestCase extends UnitTestCase {
   protected function getDockerCalls(): array {
     $lines = file_exists('docker.log') ? file('docker.log', FILE_IGNORE_NEW_LINES) : [];
 
-    return array_map(static fn(string $line): array => (array) json_decode($line, TRUE, flags: JSON_THROW_ON_ERROR), array_values($lines ?: []));
+    return array_map(static fn(string $line): array => (array) json_decode($line, TRUE, flags: JSON_THROW_ON_ERROR), $lines ?: []);
   }
 
 }
