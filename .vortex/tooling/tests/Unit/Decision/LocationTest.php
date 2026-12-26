@@ -24,7 +24,7 @@ class LocationTest extends UnitTestCase {
   }
 
   public static function dataProviderDetect(): array {
-    $lagoon = ['LAGOON_KUBERNETES' => 'cluster', 'LAGOON_ENVIRONMENT_TYPE' => 'development', 'LAGOON_GIT_BRANCH' => 'release/1.2', 'LAGOON_ENVIRONMENT' => 'release-1-2'];
+    $lagoon = ['LAGOON_KUBERNETES' => 'cluster', 'LAGOON_ENVIRONMENT_TYPE' => 'development', 'LAGOON_GIT_BRANCH' => 'release/1.2'];
 
     return [
       'nothing' => [[], Location::Local, FALSE],
@@ -43,11 +43,14 @@ class LocationTest extends UnitTestCase {
       'Lagoon says Production' => [['LAGOON_ENVIRONMENT_TYPE' => 'production'] + $lagoon, Location::Production, TRUE],
       'Lagoon says Production, the project names another' => [['LAGOON_ENVIRONMENT_TYPE' => 'production', 'VORTEX_ENVIRONMENT_PROD' => 'main'] + $lagoon, Location::Production, TRUE],
       'the project names the branch' => [['VORTEX_ENVIRONMENT_PROD' => 'release/1.2'] + $lagoon, Location::Production, TRUE],
-      'the project names the environment' => [['VORTEX_ENVIRONMENT_PROD' => 'release-1-2'] + $lagoon, Location::Production, TRUE],
       'the project gives a pattern' => [['VORTEX_ENVIRONMENT_PROD' => 'main, release/*'] + $lagoon, Location::Production, TRUE],
+      'the project gives a pattern for 1 character' => [['VORTEX_ENVIRONMENT_PROD' => 'release/1.?'] + $lagoon, Location::Production, TRUE],
+      'only * and ? are patterns' => [['VORTEX_ENVIRONMENT_PROD' => 'release/[0-9].2'] + $lagoon, Location::Hosting, TRUE],
+      'a dot is a dot' => [['VORTEX_ENVIRONMENT_PROD' => 'release.1.2'] + $lagoon, Location::Hosting, TRUE],
+      'the project names a part' => [['VORTEX_ENVIRONMENT_PROD' => 'release'] + $lagoon, Location::Hosting, TRUE],
       'the project names another' => [['VORTEX_ENVIRONMENT_PROD' => 'main,live'] + $lagoon, Location::Hosting, TRUE],
       'the project names nothing' => [['VORTEX_ENVIRONMENT_PROD' => ''] + $lagoon, Location::Hosting, TRUE],
-      'the project names a branch with no name here' => [['LAGOON_KUBERNETES' => 'cluster', 'VORTEX_ENVIRONMENT_PROD' => ''], Location::Hosting, TRUE],
+      'the project names any branch, but there is none' => [['LAGOON_KUBERNETES' => 'cluster', 'VORTEX_ENVIRONMENT_PROD' => '*'], Location::Hosting, TRUE],
 
       'Acquia says Production' => [['AH_SITE_ENVIRONMENT' => 'prod'], Location::Production, TRUE],
       'Acquia says Production, the project names another' => [['AH_SITE_ENVIRONMENT' => 'prod', 'VORTEX_ENVIRONMENT_PROD' => 'live'], Location::Production, TRUE],

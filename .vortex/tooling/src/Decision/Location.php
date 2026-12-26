@@ -23,7 +23,8 @@ enum Location: string {
    * Finds the location from an environment's variables.
    *
    * A hosting environment is Production when the hosting says so, or when
-   * 'VORTEX_ENVIRONMENT_PROD' names it. Either one is enough.
+   * 'VORTEX_ENVIRONMENT_PROD' names it. Either one is enough. Names and
+   * patterns match as in the site's 'settings.environment.php'.
    *
    * @param array<string, string> $variables
    *   Variables of the environment, keyed by name.
@@ -44,14 +45,17 @@ enum Location: string {
       return self::Production;
     }
 
-    $names = array_filter([$acquia_name, $variables['LAGOON_GIT_BRANCH'] ?? '', $variables['LAGOON_ENVIRONMENT'] ?? ''], static fn(string $name): bool => $name !== '');
+    $name = $acquia_name !== '' ? $acquia_name : $variables['LAGOON_GIT_BRANCH'] ?? '';
+
+    if ($name === '') {
+      return self::Hosting;
+    }
 
     foreach (explode(',', $variables['VORTEX_ENVIRONMENT_PROD'] ?? '') as $pattern) {
-      foreach ($names as $name) {
-        // phpcs:ignore Drupal.Functions.DiscouragedFunctions.Discouraged
-        if (fnmatch(trim($pattern), $name)) {
-          return self::Production;
-        }
+      $regex = str_replace(['\*', '\?'], ['.*', '.'], preg_quote(trim($pattern), '/'));
+
+      if (preg_match('/^' . $regex . '$/D', $name)) {
+        return self::Production;
       }
     }
 
