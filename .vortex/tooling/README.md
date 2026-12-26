@@ -60,6 +60,18 @@ the value in `.env` and turns the setting off. A setting whose help says
 `vortex show variables` prints the variables that start with `VORTEX_` and
 hides secrets.
 
+### Where a command runs
+
+Type the same command on your machine, in CI, in the `cli` container, and on
+hosting:
+
+- On your machine and in CI, start it on the host. It asks for approval
+  there, and enters the `cli` container by itself for work such as Drush, so
+  the containers have to be running. The container uses the host's values.
+- Inside the `cli` container and on hosting, the command runs in place. There
+  is no Docker, so a command that needs a database image stops. In the
+  container, it prints the command to run on the host.
+
 ### Options for every command
 
 Every command accepts these options:

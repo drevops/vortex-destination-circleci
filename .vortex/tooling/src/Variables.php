@@ -97,6 +97,16 @@ class Variables {
   }
 
   /**
+   * Gets what '.env.local' and '.env' contain.
+   *
+   * @return array<string, string>
+   *   Values keyed by variable name. The shell can have others in use.
+   */
+  public function files(): array {
+    return $this->sources['.env.local'] + $this->sources['.env'];
+  }
+
+  /**
    * Gets what the committed '.env' itself contains.
    *
    * @return array<string, string>

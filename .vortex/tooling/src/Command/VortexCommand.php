@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Command;
 
+use DrevOps\VortexTooling\Container;
 use DrevOps\VortexTooling\Contract;
 use DrevOps\VortexTooling\Decision\Approval;
 use DrevOps\VortexTooling\Decision\Decider;
@@ -14,6 +15,8 @@ use DrevOps\VortexTooling\Decision\Location;
 use DrevOps\VortexTooling\Decision\Mark;
 use DrevOps\VortexTooling\Decision\Operation;
 use DrevOps\VortexTooling\Decision\Outcome;
+use DrevOps\VortexTooling\Decision\Reason;
+use DrevOps\VortexTooling\Redactor;
 use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Settings;
 use DrevOps\VortexTooling\StartupCheck;
@@ -78,6 +81,11 @@ abstract class VortexCommand extends Command {
    * The variables that the settings are filled from.
    */
   protected Variables $variables;
+
+  /**
+   * The container that the tools of the site run in.
+   */
+  protected Container $container;
 
   /**
    * The command input.
@@ -335,6 +343,7 @@ abstract class VortexCommand extends Command {
    */
   protected function startup(): array {
     $this->variables = Variables::load((string) getcwd());
+    $this->container = new Container($this->variables);
 
     $problems = array_merge(StartupCheck::findRefused($this->variables->committed()), $this->settings->fill($this->input, $this->variables));
 
@@ -412,7 +421,40 @@ abstract class VortexCommand extends Command {
    *   The explanation.
    */
   protected function explain(Decision $decision): string {
-    return (string) $decision->reason?->message();
+    $message = (string) $decision->reason?->message();
+    $needs_docker = $decision->reason === Reason::RunOnHost || $decision->reason === Reason::SanitizeNeedsDocker;
+
+    if (!$needs_docker || Location::detect($this->variables->all())->isHosting()) {
+      return $message;
+    }
+
+    return sprintf("%s To run it on the host:\n\n  %s\n", $message, $this->formatCommandLine());
+  }
+
+  /**
+   * Formats the command line that was typed.
+   *
+   * @return string
+   *   The command line, with secrets hidden.
+   */
+  protected function formatCommandLine(): string {
+    $name = (string) $this->getName();
+    // The input quotes a name of several words as 1 argument.
+    $arguments = (string) preg_replace('/(?<!\S)' . preg_quote(escapeshellarg($name), '/') . '(?!\S)/', $name, (string) $this->input, 1);
+
+    $settings = array_merge(...array_map(static fn(Settings $settings): array => array_values($settings->all()), $this->getAllSettings()));
+
+    foreach ($settings as $setting) {
+      if ($setting->option === NULL || !$setting->isSecret()) {
+        continue;
+      }
+
+      foreach (array_filter((array) $this->input->getOption($setting->option), is_string(...)) as $value) {
+        $arguments = str_replace([escapeshellarg($value), $value], Redactor::REPLACEMENT, $arguments);
+      }
+    }
+
+    return Redactor::redactUrls('vendor/bin/vortex ' . $arguments);
   }
 
   /**
@@ -691,6 +733,8 @@ abstract class VortexCommand extends Command {
   /**
    * Runs Drush and prints its output as it arrives.
    *
+   * On the host, Drush runs in the container with the host's values.
+   *
    * @param string ...$arguments
    *   The Drush command and its arguments.
    *
@@ -699,7 +743,7 @@ abstract class VortexCommand extends Command {
    */
   protected function drush(string ...$arguments): string {
     // Drupal's settings read the variables of '.env' from the environment.
-    $process = $this->runProcess(['./vendor/bin/drush', '-y', ...array_values($arguments)], $this->variables->all());
+    $process = $this->runProcess($this->container->wrap(['./vendor/bin/drush', '-y', ...array_values($arguments)]), $this->variables->all());
 
     if (!$process->isSuccessful()) {
       // The other arguments can hold secrets.

@@ -16,6 +16,7 @@ use DrevOps\VortexTooling\Decision\Operation;
 use DrevOps\VortexTooling\Decision\Override;
 use DrevOps\VortexTooling\Decision\PlaceType;
 use DrevOps\VortexTooling\Decision\Reach;
+use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Settings;
 use DrevOps\VortexTooling\StartupCheck;
 use DrevOps\VortexTooling\Step;
@@ -570,9 +571,7 @@ class VortexCommandTest extends CommandTestCase {
 
   #[DataProvider('dataProviderDrush')]
   public function testDrush(int $exit_code, string $expected_output, string $expected_error): void {
-    mkdir('vendor/bin', 0755, TRUE);
-    file_put_contents('vendor/bin/drush', sprintf("#!/bin/sh\necho \"args:\"\nprintf '<%%s>' \"\$@\"\necho\necho \"site: \$DRUPAL_EXAMPLE\"\nexit %d\n", $exit_code));
-    chmod('vendor/bin/drush', 0755);
+    $this->createDrush($exit_code);
     file_put_contents('.env', "VORTEX_EXAMPLE_PLACE=here\nDRUPAL_EXAMPLE=from-file");
 
     $command = new ExampleCommand(stepsCallback: function (): void {
@@ -588,16 +587,150 @@ class VortexCommandTest extends CommandTestCase {
     $tester = $this->runCommand(['command' => 'example'], $command);
 
     $this->assertSame($exit_code === 0 ? 0 : 1, $tester->getStatusCode());
-    $this->assertStringContainsString("args:\n<-y><updatedb><--uri=a b>\nsite: from-file\n" . $expected_output, $tester->getDisplay());
+    $this->assertStringContainsString("args:\n<-y><updatedb><--uri=a b>\nsite: from-file\ndatabase: \n" . $expected_output, $tester->getDisplay());
     $this->assertStringContainsString($expected_error, $tester->getErrorOutput());
     $this->assertStringNotContainsString('--uri', $tester->getErrorOutput());
   }
 
   public static function dataProviderDrush(): array {
     return [
-      'passes' => [0, 'returned: 48', ''],
+      'passes' => [0, 'returned: 59', ''],
       'fails' => [3, '[FAIL] update', 'Drush command "updatedb" failed with exit code 3.'],
     ];
+  }
+
+  #[DataProvider('dataProviderDrushOnHost')]
+  public function testDrushOnHost(int $exit_code): void {
+    $this->createDrush($exit_code);
+    file_put_contents('.env', "VORTEX_EXAMPLE_PLACE=here\nDRUPAL_EXAMPLE=from-file\nDATABASE_HOST=from-file");
+    self::envSet('DRUPAL_EXAMPLE', 'from-host');
+    self::envSet('DATABASE_HOST', 'localhost');
+
+    $steps = function (): void {
+      // @phpstan-ignore-next-line
+      $this->step('update', 'Update', fn() => $this->drush('updatedb', '--uri=a b'), changes: 'the database');
+    };
+
+    $this->createDocker(['DRUPAL_EXAMPLE' => 'from-container', 'DATABASE_HOST' => 'database']);
+    $this->promptyInput('y' . self::KEY_ENTER);
+    $host = $this->runCommand(['command' => 'example'], new ExampleCommand('example', $steps, new Facts(Operation::Write), TRUE));
+    $this->promptyTearDown();
+
+    $this->assertSame($exit_code === 0 ? 0 : 1, $host->getStatusCode(), $host->getErrorOutput());
+    $this->assertStringContainsString("args:\n<-y><updatedb><--uri=a b>\nsite: from-host\ndatabase: database\n", $host->getDisplay());
+    $this->assertCount(1, $this->getDockerCalls());
+
+    // Inside the container there is no Docker, and the shell has its values.
+    unlink('bin/docker');
+    self::envSet('DATABASE_HOST', 'database');
+    $this->promptyInput('y' . self::KEY_ENTER);
+    $container = $this->runCommand(['command' => 'example'], new ExampleCommand('example', $steps, new Facts(Operation::Write), TRUE));
+    $this->promptyTearDown();
+
+    $this->assertSame($host->getStatusCode(), $container->getStatusCode());
+    $this->assertSame($host->getDisplay(), $container->getDisplay());
+    $this->assertSame($host->getErrorOutput(), $container->getErrorOutput());
+    $this->assertCount(1, $this->getDockerCalls(), 'Nothing enters the container from inside it.');
+  }
+
+  public static function dataProviderDrushOnHost(): array {
+    return [
+      'passes' => [0],
+      'fails' => [3],
+    ];
+  }
+
+  public function testApprovalOnHostIsAskedOnce(): void {
+    $this->createDrush();
+    $this->createDocker();
+    self::envSet('VORTEX_EXAMPLE_PLACE', 'here');
+
+    $command = new ExampleCommand('example', function (): void {
+      // @phpstan-ignore-next-line
+      $this->step('first', 'First', fn() => $this->drush('updatedb'), changes: 'the database');
+      // @phpstan-ignore-next-line
+      $this->step('second', 'Second', fn() => $this->drush('cache:rebuild'), changes: 'the caches');
+    }, new Facts(Operation::Write), TRUE);
+
+    // A second question would have no answer left, and stop the command.
+    $this->promptyInput('y' . self::KEY_ENTER);
+    $tester = $this->runCommand(['command' => 'example'], $command);
+    $this->promptyTearDown();
+
+    $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
+    $this->assertSame(1, substr_count($tester->getDisplay(), 'Runs on'));
+    $this->assertCount(2, $this->getDockerCalls());
+
+    foreach ($this->getDockerCalls() as $call) {
+      $this->assertContains('./vendor/bin/drush', $call);
+      $this->assertNotContains('vendor/bin/vortex', $call);
+    }
+  }
+
+  #[DataProvider('dataProviderRunOnHost')]
+  public function testRunOnHost(string $name, array $options, array $shell, Facts $facts, string $expected): void {
+    self::envSetMultiple(['VORTEX_EXAMPLE_PLACE' => 'here'] + $shell);
+
+    $tester = $this->runCommand(['command' => $name] + $options, new ExampleCommand($name, $this->createChange(), $facts));
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertSame('', $tester->getDisplay());
+    $this->assertSame('[FAIL] ' . $expected, trim($tester->getErrorOutput()));
+  }
+
+  public static function dataProviderRunOnHost(): array {
+    $image = new Facts(Operation::Pull, place: PlaceType::ImageDepot, copy: Mark::Sanitized);
+    $origin = new Facts(Operation::Pull, place: PlaceType::Origin);
+    $message = "Database images need Docker, which is not available here. To run it on the host:\n\n  vendor/bin/vortex ";
+    $sanitize = 'Sanitizing a database from an origin needs Docker. Use --raw to get the real data.';
+
+    return [
+      'image' => ['pull db', [], [], $image, $message . 'pull db'],
+      'image with options' => ['pull db', ['--region' => 'a b', '--yes' => NULL], [], $image, $message . "pull db --region='a b' --yes"],
+      'option with the name of the command' => ['pull db', ['--region' => 'pull db'], [], $image, $message . "pull db --region='pull db'"],
+      'credentials stay hidden' => ['pull db', ['--region' => 'https://u:p@host'], [], $image, $message . "pull db --region='https://[redacted]@host'"],
+      'secret stays hidden' => ['pull db', ['--pin' => '5678', '--yes' => NULL], [], $image, $message . 'pull db --pin=[redacted] --yes'],
+      'quoted secret stays hidden' => ['pull db', ['--pin' => ' 5678'], [], $image, $message . 'pull db --pin=[redacted]'],
+      'sanitizing' => ['pull db', [], [], $origin, $sanitize . " To run it on the host:\n\n  vendor/bin/vortex pull db"],
+      'sanitizing on hosting, which has no host' => ['pull db', [], ['AH_SITE_ENVIRONMENT' => 'dev'], $origin, $sanitize],
+    ];
+  }
+
+  public function testRunOnHostHidesSecretsOfParts(): void {
+    self::envSet('VORTEX_EXAMPLE_PLACE', 'here');
+
+    $command = new class('pull db', $this->createChange(), new Facts(Operation::Pull, place: PlaceType::ImageDepot, copy: Mark::Sanitized)) extends ExampleCommand {
+
+      public function getAllSettings(): array {
+        $part = new class() {
+
+          #[Setting('VORTEX_EXAMPLE_PART_KEY', 'Key of the part', option: 'part-key', secret: TRUE)]
+          protected string $key = '';
+
+        };
+
+        return [...parent::getAllSettings(), new Settings($part)];
+      }
+
+    };
+
+    $tester = $this->runCommand(['command' => 'pull db', '--part-key' => '5678'], $command);
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertStringContainsString('vendor/bin/vortex pull db --part-key=[redacted]', $tester->getErrorOutput());
+    $this->assertStringNotContainsString('5678', $tester->getErrorOutput());
+  }
+
+  /**
+   * Creates a Drush that prints its arguments and environment.
+   *
+   * @param int $exit_code
+   *   The exit code.
+   */
+  protected function createDrush(int $exit_code = 0): void {
+    mkdir('vendor/bin', 0755, TRUE);
+    file_put_contents('vendor/bin/drush', sprintf("#!/bin/sh\necho \"args:\"\nprintf '<%%s>' \"\$@\"\necho\necho \"site: \$DRUPAL_EXAMPLE\"\necho \"database: \$DATABASE_HOST\"\nexit %d\n", $exit_code));
+    chmod('vendor/bin/drush', 0755);
   }
 
 }

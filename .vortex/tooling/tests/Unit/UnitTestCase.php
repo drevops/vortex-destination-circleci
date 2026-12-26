@@ -20,8 +20,15 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
   use EnvTrait;
   use StringTrait;
 
+  /**
+   * Search path for executables to return to after a test.
+   */
+  protected string $originalPath;
+
   protected function setUp(): void {
     parent::setUp();
+
+    $this->originalPath = (string) getenv('PATH');
 
     // Unset environment variables that may leak from the host and interfere
     // with tests via fallback chains in getenv_required()/getenv_default().
@@ -39,6 +46,8 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
 
   protected function tearDown(): void {
     self::envReset();
+    // The reset removes a changed variable instead of restoring it.
+    putenv('PATH=' . $this->originalPath);
 
     $this->mockTearDown();
 

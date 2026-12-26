@@ -107,7 +107,8 @@ None stated by the owners.
     declares `secret` is hidden by that value, not by its name.
   - I3 Child processes start from an argument list, without a shell. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::runProcess()`,
-    which `drush()` and `runScript()` use.
+    which `drush()` and `runScript()` use, and `.vortex/tooling/src/Container.php`
+    `Container::wrap()`, which enters the `cli` container from the host.
   - I17 A file with any other name than a copy's counts as raw, and a file gets a
     copy's name only when it is complete. The `sanitized` mark is a claim in the
     name, not proof. Enforced: `.vortex/tooling/src/Copy.php` `Copy::parse()`,
@@ -134,8 +135,12 @@ None stated by the owners.
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::execute()`
     and `VortexCommand::runScript()`.
 - sinks: Drush commands, the project's scripts, which run with Bash or PHP and
-  get every variable, credentials included, terminal and CI log output, HTTP
-  requests with credentials, email
+  get every variable, credentials included, HTTP requests with credentials,
+  email, terminal and CI log output, which includes the typed command line when
+  Docker is missing. The `cli` container receives every variable of `.env` and
+  `.env.local`, and the shell's `VORTEX_*`, `DRUPAL_*`, `ENVIRONMENT_*` and
+  `LOCALDEV_URL`, except `DATABASE*_*`, `HOME`, `PATH` and `TMPDIR`. Only the
+  names are in the process arguments.
 
 ### S2 Tooling scripts
 
