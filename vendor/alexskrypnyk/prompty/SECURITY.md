@@ -1,0 +1,103 @@
+# Security Policy
+
+## Supported versions
+
+Security fixes go into the [latest release](https://github.com/AlexSkrypnyk/prompty/releases/latest) only. Fixes aren't backported, so upgrade to the latest release before you report an issue.
+
+## Reporting a vulnerability
+
+Don't report a security problem in a public issue. On the [Security tab](https://github.com/AlexSkrypnyk/prompty/security/advisories/new), choose **Report a vulnerability** to open a private thread between you and the maintainers. If you can't use private reporting, email <security@drevops.com>.
+
+Include as much of the following as you can:
+
+- What the issue is, and which file or function it's in.
+- The version or commit you're on.
+- Steps to reproduce, ideally as a short script.
+- What an attacker could actually do with it.
+
+You get a reply within 3 business days. After the report is confirmed, we agree on a disclosure timeline with you. The fix ships in a new release, and the report is published as a security advisory that credits you, unless you ask to stay anonymous.
+
+## Verifying a release
+
+Every release ships 2 files for verification:
+
+- `SHA256SUMS`, with the checksum of every PHP file and payload
+- `SHA256SUMS.asc`, a detached GPG signature of `SHA256SUMS`
+
+The signing key is on [keys.openpgp.org](https://keys.openpgp.org/search?q=755E824E80F849135F5F4043E71EDB25C4F6D89D), confirmed for <alex+prompty@drevops.com>. Its fingerprint is:
+
+```text
+755E 824E 80F8 4913 5F5F  4043 E71E DB25 C4F6 D89D
+```
+
+Prompty ends up copied or embedded in your own script, so verify a download before you use it. To download `Prompty.php` and verify it:
+
+```bash
+BASE=https://github.com/AlexSkrypnyk/prompty/releases/latest/download
+KEY=755E824E80F849135F5F4043E71EDB25C4F6D89D
+
+curl -LO $BASE/Prompty.php
+curl -LO $BASE/SHA256SUMS
+curl -LO $BASE/SHA256SUMS.asc
+
+gpg --keyserver hkps://keys.openpgp.org --recv-keys $KEY
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+`--ignore-missing` lets the check pass when you've downloaded only some of the assets. If you've downloaded all of them, drop it.
+
+After `Good signature`, `gpg --verify` warns that the key `is not certified with a trusted signature`. gpg prints this for every key you haven't marked as trusted in your own keyring, so expect it on a first check.
+
+Before it signs anything, the release workflow fetches the key that keys.openpgp.org has confirmed for <alex+prompty@drevops.com>. The release stops when that key isn't the workflow's signing key. The workflow checks the signature against the keyserver's copy with `gpgv` and runs `sha256sum`, before it uploads the assets and again on the uploaded copies.
+
+Every PHP file, every payload and `SHA256SUMS` also have a build attestation from GitHub Actions. To check that an asset was built by the release workflow, run the [GitHub CLI](https://cli.github.com) instead of GPG:
+
+```bash
+gh attestation verify Prompty.php --repo AlexSkrypnyk/prompty --signer-workflow AlexSkrypnyk/prompty/.github/workflows/release.yml
+```
+
+The command checks the attestation through GitHub's attestation API. Releases after `1.3.0` also attach `Prompty.intoto.jsonl`, the attestation bundle for those files. To check against that file instead, add `--bundle Prompty.intoto.jsonl` to the command.
+
+The release workflow verifies every attestation twice: in the job that builds the assets, and again on the copies it uploads to the draft release. The build job has no write access and no access to the signing key. Before it publishes the release, the workflow also embeds the uploaded `Prompty.php` with the uploaded `embed.php` in both modes. It then runs `embed.php --check` against the uploaded `SHA256SUMS`. [`RELEASING.md`](RELEASING.md) lists every step.
+
+To check a script that already embeds Prompty, see [Verify an embedded script](README.md#verify-an-embedded-script).
+
+### What this does and does not prove
+
+A passing check proves 2 things:
+
+- The files you downloaded match the signed checksums.
+- The signature was made with a key in your keyring. Confirm that `gpg --verify` names `<alex+prompty@drevops.com>` and the fingerprint in the preceding block.
+
+The key is also tied to the maintainer's release address. The keyserver publishes an address on a key only after it's confirmed from that mailbox. Replacing the key there requires control of <alex+prompty@drevops.com>, so taking over this repository isn't enough.
+
+Anyone who controls the repository can still change the fingerprint on this page and the release workflow's check. A key swapped in that way can't carry a confirmed <alex+prompty@drevops.com>, so the name check in the preceding list fails.
+
+An attestation has no such tie. It proves that a workflow run in this repository built the asset from the commit it names. Anyone who controls the repository can start that workflow.
+
+Comparing fingerprints does catch a key swap after you've trusted the key. Record the fingerprint on your first download and compare it on every later download. If the fingerprint changes without a note in the release notes, treat that release as suspect. [Report it](#reporting-a-vulnerability) before you run anything from it.
+
+## Scope
+
+Prompty reads keystrokes from a stream and writes ANSI escape sequences to stdout. It runs `stty` through the shell to switch the terminal into raw mode and back. To restore the terminal, it passes only the value it read from `stty -g`, never a value from a caller or an environment variable.
+
+The library makes no network requests, writes no files and runs no input as code.
+
+`embed.php` is a build-time tool that does more. It reads a class file, minifies it and embeds it in the script you name. Then it runs these commands:
+
+- `php -l`, to check that the embedded script parses
+- `git`, to find the repository's GitHub remote for the snippets it prints
+- `php` on the embedded script, to confirm that it runs
+
+The last command runs your script, so point `embed.php` only at scripts you trust. `embed.php` runs the embedded script only when the script has a [kill switch](README.md#kill-switch). The kill switch returns before the real work unless the `SHOULD_PROCEED` environment variable is set. Without a kill switch, `embed.php` prints a warning and skips the run. `--check` only reads the script and `SHA256SUMS`, and runs nothing.
+
+Everything under `.util/` is maintainer tooling, outside the library. It holds these scripts:
+
+- The drift check that `composer lint` runs against the embedded playground demo
+- The release embed check that CI and the release workflow run
+- The scripts that record and render the README demos
+
+`.gitattributes` marks `.util/` as `export-ignore`, so source archives and Composer's default dist installs leave it out. A `--prefer-source` install clones the whole repository and includes it.
+
+The `.util/` scripts run `php`, and the recording scripts also run `asciinema`, `expect` and `node`. When `.util/node_modules/svg-term` is missing, the recorder runs `npm install svg-term@1.3.1`, which downloads the package and runs its install scripts. Shell commands get only paths built from each script's own location or named on its command line, and job names checked against a fixed list, each through `escapeshellarg()`. The generated `expect` scripts put the playground script's path in a `spawn` line without Tcl escaping, so record only from a checkout path with no spaces or Tcl special characters.

@@ -1,0 +1,10 @@
+name: 'Reroute Email Order Test'
+description: 'Implements hook_mail_alter() after Reroute Email in the module list, to test the order of the implementations.'
+package: Testing
+hidden: true
+type: module
+
+# Information added by Drupal.org packaging script on 2026-12-21
+version: '2.3.0'
+project: 'reroute_email'
+datestamp: 1797845261
