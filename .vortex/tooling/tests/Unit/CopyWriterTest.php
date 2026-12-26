@@ -6,6 +6,7 @@ namespace DrevOps\VortexTooling\Tests\Unit;
 
 use DrevOps\VortexTooling\Copy;
 use DrevOps\VortexTooling\CopyWriter;
+use DrevOps\VortexTooling\Dataset;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -52,8 +53,8 @@ class CopyWriterTest extends UnitTestCase {
     $this->assertStringEqualsFile($path, self::DUMP);
     $this->assertSame([self::SANITIZED], $this->listDir());
     $this->assertSame(strtotime('2026-12-25 02:00:00 UTC'), filemtime($path));
-    $this->assertNotInstanceOf(Copy::class, Copy::findPulledLast($this->dir, 'db'));
-    $this->assertSame(self::SANITIZED, (string) Copy::findForPush($this->dir, 'db', TRUE));
+    $this->assertNotInstanceOf(Copy::class, Copy::findPulledLast($this->dir, Dataset::Db));
+    $this->assertSame(self::SANITIZED, (string) Copy::findForPush($this->dir, Dataset::Db, TRUE));
   }
 
   public function testSaveExportOfFiles(): void {
@@ -64,7 +65,7 @@ class CopyWriterTest extends UnitTestCase {
 
     $this->assertStringEqualsFile($this->dir . '/' . self::FILES . '/sub/a.txt', 'a');
     $this->assertSame([self::FILES], $this->listDir());
-    $this->assertSame(self::FILES, (string) Copy::findForPush($this->dir, 'files', TRUE));
+    $this->assertSame(self::FILES, (string) Copy::findForPush($this->dir, Dataset::Files, TRUE));
   }
 
   public function testSaveExportWithOtherName(): void {
@@ -84,14 +85,14 @@ class CopyWriterTest extends UnitTestCase {
     CopyWriter::savePulled($path, fn(string $temporary): int|false => file_put_contents($temporary, 'data'));
 
     $this->assertSame(strtotime($expected), filemtime($path));
-    $this->assertSame(self::RAW, (string) Copy::findPulledLast($this->dir, 'db'));
+    $this->assertSame(self::RAW, (string) Copy::findPulledLast($this->dir, Dataset::Db));
 
     touch($path, 1);
     CopyWriter::markPulled($path);
     clearstatcache();
 
     $this->assertSame(strtotime($expected), filemtime($path));
-    $this->assertSame(self::RAW, (string) Copy::findPulledLast($this->dir, 'db'));
+    $this->assertSame(self::RAW, (string) Copy::findPulledLast($this->dir, Dataset::Db));
   }
 
   public static function dataProviderPullDate(): array {
@@ -108,11 +109,11 @@ class CopyWriterTest extends UnitTestCase {
     file_put_contents($this->dir . '/' . self::RAW, 'data');
     touch($this->dir . '/' . self::RAW, 2000);
 
-    $this->assertSame(self::RAW, (string) Copy::findPulledLast($this->dir, 'db'));
+    $this->assertSame(self::RAW, (string) Copy::findPulledLast($this->dir, Dataset::Db));
 
     CopyWriter::markPulled($this->dir . '/' . self::SANITIZED);
 
-    $this->assertSame(self::SANITIZED, (string) Copy::findPulledLast($this->dir, 'db'));
+    $this->assertSame(self::SANITIZED, (string) Copy::findPulledLast($this->dir, Dataset::Db));
   }
 
   public function testPullsInSameSecondKeepTheirOrder(): void {
@@ -121,12 +122,12 @@ class CopyWriterTest extends UnitTestCase {
 
     foreach ($names as $name) {
       CopyWriter::savePulled($this->dir . '/' . $name, fn(string $temporary): int|false => file_put_contents($temporary, 'data'));
-      $this->assertSame($name, (string) Copy::findPulledLast($this->dir, 'db'));
+      $this->assertSame($name, (string) Copy::findPulledLast($this->dir, Dataset::Db));
     }
 
     foreach ($names as $name) {
       CopyWriter::markPulled($this->dir . '/' . $name);
-      $this->assertSame($name, (string) Copy::findPulledLast($this->dir, 'db'));
+      $this->assertSame($name, (string) Copy::findPulledLast($this->dir, Dataset::Db));
     }
   }
 
@@ -204,7 +205,7 @@ class CopyWriterTest extends UnitTestCase {
     $names = $this->listDir();
     $this->assertCount(1, $names);
     $this->assertNotInstanceOf(Copy::class, Copy::parse($names[0]));
-    $this->assertNotInstanceOf(Copy::class, Copy::findPulledLast($this->dir, 'db'));
+    $this->assertNotInstanceOf(Copy::class, Copy::findPulledLast($this->dir, Dataset::Db));
   }
 
   public function testDirectoryCannotBeCreated(): void {

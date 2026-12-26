@@ -6,6 +6,7 @@ namespace DrevOps\VortexTooling\Tests\Unit;
 
 use DrevOps\EnvironmentDetector\Environment;
 use DrevOps\VortexTooling\Copy;
+use DrevOps\VortexTooling\Dataset;
 use DrevOps\VortexTooling\Variables;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -45,14 +46,14 @@ class CopyTest extends UnitTestCase {
     $time = '2026-12-25T02:00:00+00:00';
 
     return [
-      'sanitized dump' => ['db.prod.sanitized.20261225-020000.sql', ['db', 'prod', TRUE, $time, 'sql']],
-      'raw dump' => ['db.prod.raw.20261225-020000.sql', ['db', 'prod', FALSE, $time, 'sql']],
-      'second database from an origin' => ['db2.origin.sanitized.20261225-020000.sql', ['db2', 'origin', TRUE, $time, 'sql']],
-      'files directory' => ['files.prod.sanitized.20261225-020000', ['files', 'prod', TRUE, $time, '']],
-      'files archive' => ['files2.origin2.raw.20261225-020000.tar.gz', ['files2', 'origin2', FALSE, $time, 'tar.gz']],
-      'pull request' => ['db.pr-123.raw.20261225-020000.sql', ['db', 'pr-123', FALSE, $time, 'sql']],
-      'dots in a branch' => ['db.release-1.2.raw.20261225-020000.sql', ['db', 'release-1.2', FALSE, $time, 'sql']],
-      'branch that looks like a mark' => ['db.a.sanitized.20200101-000000.raw.20261225-020000.sql', ['db', 'a.sanitized.20200101-000000', FALSE, $time, 'sql']],
+      'sanitized dump' => ['db.prod.sanitized.20261225-020000.sql', [Dataset::Db, 'prod', TRUE, $time, 'sql']],
+      'raw dump' => ['db.prod.raw.20261225-020000.sql', [Dataset::Db, 'prod', FALSE, $time, 'sql']],
+      'second database from an origin' => ['db2.origin.sanitized.20261225-020000.sql', [Dataset::Db2, 'origin', TRUE, $time, 'sql']],
+      'files directory' => ['files.prod.sanitized.20261225-020000', [Dataset::Files, 'prod', TRUE, $time, '']],
+      'files archive' => ['files2.origin2.raw.20261225-020000.tar.gz', [Dataset::Files2, 'origin2', FALSE, $time, 'tar.gz']],
+      'pull request' => ['db.pr-123.raw.20261225-020000.sql', [Dataset::Db, 'pr-123', FALSE, $time, 'sql']],
+      'dots in a branch' => ['db.release-1.2.raw.20261225-020000.sql', [Dataset::Db, 'release-1.2', FALSE, $time, 'sql']],
+      'branch that looks like a mark' => ['db.a.sanitized.20200101-000000.raw.20261225-020000.sql', [Dataset::Db, 'a.sanitized.20200101-000000', FALSE, $time, 'sql']],
     ];
   }
 
@@ -67,6 +68,7 @@ class CopyTest extends UnitTestCase {
       'client file' => ['client.sql'],
       'export of a script' => ['export_db_20261225_020000.sql'],
       'unknown dataset' => ['cache.prod.sanitized.20261225-020000.sql'],
+      'dataset with another number' => ['db3.prod.sanitized.20261225-020000.sql'],
       'no source' => ['db.sanitized.20261225-020000.sql'],
       'empty source' => ['db..sanitized.20261225-020000.sql'],
       'unknown mark' => ['db.prod.clean.20261225-020000.sql'],
@@ -83,7 +85,7 @@ class CopyTest extends UnitTestCase {
 
   #[DataProvider('dataProviderCreate')]
   public function testCreate(string $from, string $time, string $expected): void {
-    $this->assertSame($expected, (string) new Copy('db', $from, TRUE, new \DateTimeImmutable($time), 'sql'));
+    $this->assertSame($expected, (string) new Copy(Dataset::Db, $from, TRUE, new \DateTimeImmutable($time), 'sql'));
   }
 
   public static function dataProviderCreate(): array {
@@ -96,18 +98,17 @@ class CopyTest extends UnitTestCase {
   }
 
   #[DataProvider('dataProviderCreateInvalid')]
-  public function testCreateInvalid(string $dataset, string $from, string $extension): void {
+  public function testCreateInvalid(string $from, string $extension): void {
     $this->expectException(\InvalidArgumentException::class);
     $this->expectExceptionMessage('is not a valid name for a copy.');
 
-    new Copy($dataset, $from, TRUE, new \DateTimeImmutable(), $extension);
+    new Copy(Dataset::Db, $from, TRUE, new \DateTimeImmutable(), $extension);
   }
 
   public static function dataProviderCreateInvalid(): array {
     return [
-      'dataset' => ['../db', 'prod', 'sql'],
-      'source' => ['db', '', 'sql'],
-      'extension' => ['db', 'prod', 'zip'],
+      'source' => ['', 'sql'],
+      'extension' => ['prod', 'zip'],
     ];
   }
 
@@ -124,7 +125,7 @@ class CopyTest extends UnitTestCase {
   }
 
   #[DataProvider('dataProviderFindNewest')]
-  public function testFindNewest(array $names, string $dataset, bool $sanitized, ?string $expected): void {
+  public function testFindNewest(array $names, Dataset $dataset, bool $sanitized, ?string $expected): void {
     $this->assertSame((string) $expected, (string) Copy::findNewest($names, $dataset, $sanitized));
   }
 
@@ -140,18 +141,18 @@ class CopyTest extends UnitTestCase {
     ];
 
     return [
-      'sanitized' => [$names, 'db', TRUE, 'db.stage.sanitized.20261225-020000.sql'],
-      'raw' => [$names, 'db', FALSE, 'db.prod.raw.20261226-020000.sql'],
-      'second database' => [$names, 'db2', TRUE, 'db2.origin.sanitized.20261227-020000.sql'],
-      'files' => [$names, 'files', TRUE, 'files.prod.sanitized.20261228-020000.tar.gz'],
-      'other mark only' => [$names, 'files', FALSE, NULL],
-      'same time in any order' => [['db.b.raw.20261225-020000.sql', 'db.a.raw.20261225-020000.sql'], 'db', FALSE, 'db.b.raw.20261225-020000.sql'],
-      'none' => [[], 'db', TRUE, NULL],
+      'sanitized' => [$names, Dataset::Db, TRUE, 'db.stage.sanitized.20261225-020000.sql'],
+      'raw' => [$names, Dataset::Db, FALSE, 'db.prod.raw.20261226-020000.sql'],
+      'second database' => [$names, Dataset::Db2, TRUE, 'db2.origin.sanitized.20261227-020000.sql'],
+      'files' => [$names, Dataset::Files, TRUE, 'files.prod.sanitized.20261228-020000.tar.gz'],
+      'other mark only' => [$names, Dataset::Files, FALSE, NULL],
+      'same time in any order' => [['db.b.raw.20261225-020000.sql', 'db.a.raw.20261225-020000.sql'], Dataset::Db, FALSE, 'db.b.raw.20261225-020000.sql'],
+      'none' => [[], Dataset::Db, TRUE, NULL],
     ];
   }
 
   #[DataProvider('dataProviderPick')]
-  public function testPick(array $copies, string $dataset, ?string $pulled_last, ?string $for_push): void {
+  public function testPick(array $copies, Dataset $dataset, ?string $pulled_last, ?string $for_push): void {
     $dir = self::$tmp . '/copies';
     mkdir($dir);
 
@@ -168,53 +169,53 @@ class CopyTest extends UnitTestCase {
     $exported = '2026-12-25 02:00:00';
 
     return [
-      'nothing here' => [[], 'db', NULL, NULL],
+      'nothing here' => [[], Dataset::Db, NULL, NULL],
       'pulled last wins over the latest name' => [
         ['db.prod.sanitized.20261220-020000.sql' => '2026-12-26 10:00:00', 'db.prod.raw.20261225-020000.sql' => '2026-12-26 09:00:00'],
-        'db', 'db.prod.sanitized.20261220-020000.sql', NULL,
+        Dataset::Db, 'db.prod.sanitized.20261220-020000.sql', NULL,
       ],
       'pulled in the same second' => [
         ['db.prod.raw.20261225-020000.sql' => '2026-12-26 09:00:00', 'db.prod.sanitized.20261220-020000.sql' => '2026-12-26 09:00:00'],
-        'db', 'db.prod.raw.20261225-020000.sql', NULL,
+        Dataset::Db, 'db.prod.raw.20261225-020000.sql', NULL,
       ],
       'export is pushed and never loaded' => [
         ['db.local.sanitized.20261225-020000.sql' => $exported, 'db.prod.sanitized.20261220-020000.sql' => '2026-12-21 09:00:00'],
-        'db', 'db.prod.sanitized.20261220-020000.sql', 'db.local.sanitized.20261225-020000.sql',
+        Dataset::Db, 'db.prod.sanitized.20261220-020000.sql', 'db.local.sanitized.20261225-020000.sql',
       ],
       'only an export' => [
         ['db.local.sanitized.20261225-020000.sql' => $exported],
-        'db', NULL, 'db.local.sanitized.20261225-020000.sql',
+        Dataset::Db, NULL, 'db.local.sanitized.20261225-020000.sql',
       ],
       'local export of a colleague is loaded and not pushed' => [
         ['db.local.sanitized.20261225-020000.sql' => '2026-12-26 09:00:00'],
-        'db', 'db.local.sanitized.20261225-020000.sql', NULL,
+        Dataset::Db, 'db.local.sanitized.20261225-020000.sql', NULL,
       ],
       'pulled from an origin is loaded and pushed' => [
         ['db2.origin2.sanitized.20261225-020000.sql' => '2026-12-26 09:00:00'],
-        'db2', 'db2.origin2.sanitized.20261225-020000.sql', 'db2.origin2.sanitized.20261225-020000.sql',
+        Dataset::Db2, 'db2.origin2.sanitized.20261225-020000.sql', 'db2.origin2.sanitized.20261225-020000.sql',
       ],
       'raw export is not pushed as sanitized' => [
         ['db.local.raw.20261225-020000.sql' => $exported],
-        'db', NULL, NULL,
+        Dataset::Db, NULL, NULL,
       ],
       'other names are left out' => [
         ['client.sql' => '2026-12-26 09:00:00', '.db.prod.sanitized.20261225-020000.sql.0a1b2c3d.tmp' => $exported, 'db.prod.sanitized.20261225-020000.sql/' => $exported, 'db.prod.sanitized.20261225-020000' => $exported],
-        'db', NULL, NULL,
+        Dataset::Db, NULL, NULL,
       ],
       'files are directories' => [
         ['files.prod.sanitized.20261225-020000/' => $exported, 'files.origin.sanitized.20261226-020000' => '2026-12-26 09:00:00', 'files.origin.sanitized.20261226-020000.tar.gz' => '2026-12-26 09:00:00'],
-        'files', NULL, 'files.prod.sanitized.20261225-020000',
+        Dataset::Files, NULL, 'files.prod.sanitized.20261225-020000',
       ],
     ];
   }
 
   public function testPickWithoutDirectory(): void {
-    $this->assertNotInstanceOf(Copy::class, Copy::findPulledLast(self::$tmp . '/missing', 'db'));
-    $this->assertNotInstanceOf(Copy::class, Copy::findForPush(self::$tmp . '/missing', 'db', TRUE));
+    $this->assertNotInstanceOf(Copy::class, Copy::findPulledLast(self::$tmp . '/missing', Dataset::Db));
+    $this->assertNotInstanceOf(Copy::class, Copy::findForPush(self::$tmp . '/missing', Dataset::Db, TRUE));
   }
 
   #[DataProvider('dataProviderGetDir')]
-  public function testGetDir(array $platform, array $variables, string $dataset, string $expected): void {
+  public function testGetDir(array $platform, array $variables, Dataset $dataset, string $expected): void {
     self::envSetMultiple($platform);
 
     $this->assertSame($expected, Copy::getDir(new Variables($variables, [], []), $dataset));
@@ -225,17 +226,17 @@ class CopyTest extends UnitTestCase {
     $lagoon = ['LAGOON_KUBERNETES' => 'cluster'];
 
     return [
-      'local' => [[], [], 'db', './.data'],
-      'CI' => [['GITHUB_WORKFLOW' => 'Test'], [], 'db', './.data'],
-      'Lagoon' => [$lagoon, [], 'db', './web/sites/default/files/private/copies'],
-      'Acquia with another web root' => [$acquia, ['WEBROOT' => 'docroot'], 'db', './docroot/sites/default/files/private/copies'],
-      'other private files directory' => [$lagoon, ['DRUPAL_PRIVATE_FILES' => 'sites/default/private/'], 'db', './web/sites/default/private/copies'],
-      'absolute private files directory' => [$acquia, ['DRUPAL_PRIVATE_FILES' => '/mnt/files/private'], 'db', '/mnt/files/private/copies'],
-      'variable' => [$lagoon, ['VORTEX_DB_DIR' => '/data/'], 'db', '/data'],
-      'root directory' => [[], ['VORTEX_DB_DIR' => '/'], 'db', '/'],
-      'files are kept with the database' => [[], ['VORTEX_DB_DIR' => '/data'], 'files', '/data'],
-      'second database has its own variable' => [[], ['VORTEX_DB_DIR' => '/data', 'VORTEX_DB2_DIR' => '/data2'], 'db2', '/data2'],
-      'second database does not fall back' => [[], ['VORTEX_DB_DIR' => '/data'], 'db2', './.data'],
+      'local' => [[], [], Dataset::Db, './.data'],
+      'CI' => [['GITHUB_WORKFLOW' => 'Test'], [], Dataset::Db, './.data'],
+      'Lagoon' => [$lagoon, [], Dataset::Db, './web/sites/default/files/private/copies'],
+      'Acquia with another web root' => [$acquia, ['WEBROOT' => 'docroot'], Dataset::Db, './docroot/sites/default/files/private/copies'],
+      'other private files directory' => [$lagoon, ['DRUPAL_PRIVATE_FILES' => 'sites/default/private/'], Dataset::Db, './web/sites/default/private/copies'],
+      'absolute private files directory' => [$acquia, ['DRUPAL_PRIVATE_FILES' => '/mnt/files/private'], Dataset::Db, '/mnt/files/private/copies'],
+      'variable' => [$lagoon, ['VORTEX_DB_DIR' => '/data/'], Dataset::Db, '/data'],
+      'root directory' => [[], ['VORTEX_DB_DIR' => '/'], Dataset::Db, '/'],
+      'files are kept with the database' => [[], ['VORTEX_DB_DIR' => '/data'], Dataset::Files, '/data'],
+      'second database has its own variable' => [[], ['VORTEX_DB_DIR' => '/data', 'VORTEX_DB2_DIR' => '/data2'], Dataset::Db2, '/data2'],
+      'second database does not fall back' => [[], ['VORTEX_DB_DIR' => '/data'], Dataset::Db2, './.data'],
     ];
   }
 

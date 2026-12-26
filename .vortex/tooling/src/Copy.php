@@ -28,7 +28,7 @@ class Copy implements \Stringable {
   /**
    * Pattern of a name.
    */
-  const PATTERN = '/^(?<dataset>(?:db|files)\d*)\.(?<from>[A-Za-z0-9._-]+)\.(?<mark>sanitized|raw)\.(?<time>\d{8}-\d{6})(?:\.(?<extension>sql|tar\.gz))?$/D';
+  const PATTERN = '/^(?<dataset>(?:db|files)2?)\.(?<from>[A-Za-z0-9._-]+)\.(?<mark>sanitized|raw)\.(?<time>\d{8}-\d{6})(?:\.(?<extension>sql|tar\.gz))?$/D';
 
   /**
    * The environment or the origin that the data came from.
@@ -43,8 +43,8 @@ class Copy implements \Stringable {
   /**
    * Constructs a copy.
    *
-   * @param string $dataset
-   *   The dataset, such as 'db' or 'files2'.
+   * @param \DrevOps\VortexTooling\Dataset $dataset
+   *   The dataset.
    * @param string $from
    *   The environment or the origin. Characters that a name cannot have, such
    *   as the slash of a branch, become hyphens.
@@ -56,7 +56,7 @@ class Copy implements \Stringable {
    *   The extension without the leading dot. Empty for a directory.
    */
   public function __construct(
-    public readonly string $dataset,
+    public readonly Dataset $dataset,
     string $from,
     public readonly bool $sanitized,
     \DateTimeInterface $time,
@@ -74,7 +74,7 @@ class Copy implements \Stringable {
    * Gets the name.
    */
   public function __toString(): string {
-    $name = sprintf('%s.%s.%s.%s', $this->dataset, $this->from, $this->sanitized ? 'sanitized' : 'raw', $this->time->format(self::TIME_FORMAT));
+    $name = sprintf('%s.%s.%s.%s', strtolower($this->dataset->value), $this->from, $this->sanitized ? 'sanitized' : 'raw', $this->time->format(self::TIME_FORMAT));
 
     return $this->extension === '' ? $name : $name . '.' . $this->extension;
   }
@@ -100,7 +100,7 @@ class Copy implements \Stringable {
       return NULL;
     }
 
-    return new self($matches['dataset'], $matches['from'], $matches['mark'] === 'sanitized', $time, $matches['extension'] ?? '');
+    return new self(Dataset::from(strtoupper($matches['dataset'])), $matches['from'], $matches['mark'] === 'sanitized', $time, $matches['extension'] ?? '');
   }
 
   /**
@@ -129,7 +129,7 @@ class Copy implements \Stringable {
    * @param iterable<string> $names
    *   The names, such as those in a depot. Names that are not of copies are
    *   left out.
-   * @param string $dataset
+   * @param \DrevOps\VortexTooling\Dataset $dataset
    *   The dataset.
    * @param bool $sanitized
    *   The mark that the copy has to have.
@@ -137,7 +137,7 @@ class Copy implements \Stringable {
    * @return self|null
    *   The copy, or NULL if there is none.
    */
-  public static function findNewest(iterable $names, string $dataset, bool $sanitized): ?self {
+  public static function findNewest(iterable $names, Dataset $dataset, bool $sanitized): ?self {
     $newest = NULL;
 
     foreach ($names as $name) {
@@ -160,7 +160,7 @@ class Copy implements \Stringable {
    *
    * @param string $dir
    *   The directory with the copies.
-   * @param string $dataset
+   * @param \DrevOps\VortexTooling\Dataset $dataset
    *   The dataset.
    * @param bool $sanitized
    *   The mark that the copy has to have.
@@ -168,7 +168,7 @@ class Copy implements \Stringable {
    * @return self|null
    *   The copy with the latest time in its name, or NULL if there is none.
    */
-  public static function findForPush(string $dir, string $dataset, bool $sanitized): ?self {
+  public static function findForPush(string $dir, Dataset $dataset, bool $sanitized): ?self {
     $copies = array_filter(self::readDir($dir, $dataset), static fn(int $date, string $name): bool => self::isExport($name, $date) || self::parse($name)?->isFromOrigin(), ARRAY_FILTER_USE_BOTH);
 
     return self::findNewest(array_keys($copies), $dataset, $sanitized);
@@ -179,13 +179,13 @@ class Copy implements \Stringable {
    *
    * @param string $dir
    *   The directory with the copies.
-   * @param string $dataset
+   * @param \DrevOps\VortexTooling\Dataset $dataset
    *   The dataset.
    *
    * @return self|null
    *   The copy, sanitized or raw, or NULL if there is none.
    */
-  public static function findPulledLast(string $dir, string $dataset): ?self {
+  public static function findPulledLast(string $dir, Dataset $dataset): ?self {
     $last = NULL;
     $last_date = 0;
 
@@ -210,14 +210,15 @@ class Copy implements \Stringable {
    *
    * @param \DrevOps\VortexTooling\Variables $variables
    *   The variables.
-   * @param string $dataset
-   *   The dataset. The number of a second dataset selects its own variable.
+   * @param \DrevOps\VortexTooling\Dataset $dataset
+   *   The dataset. Copies of files are kept with those of their database.
    *
    * @return string
    *   The directory. A relative one starts at the project's root directory.
    */
-  public static function getDir(Variables $variables, string $dataset = 'db'): string {
-    $name = sprintf('VORTEX_DB%s_DIR', preg_replace('/\D/', '', $dataset));
+  public static function getDir(Variables $variables, Dataset $dataset = Dataset::Db): string {
+    $database = $dataset->getUnnumbered() instanceof Dataset ? Dataset::Db2 : Dataset::Db;
+    $name = $database->variable('DIR');
     $dir = $variables->get($name)?->value;
 
     if ($dir === '') {
@@ -265,24 +266,24 @@ class Copy implements \Stringable {
    *
    * @param string $dir
    *   The directory.
-   * @param string $dataset
+   * @param \DrevOps\VortexTooling\Dataset $dataset
    *   The dataset.
    *
    * @return array<string, int>
    *   File dates as Unix timestamps, keyed by name. Databases are dumps, and
    *   files are directories.
    */
-  protected static function readDir(string $dir, string $dataset): array {
+  protected static function readDir(string $dir, Dataset $dataset): array {
     clearstatcache();
 
-    $is_files = str_starts_with($dataset, 'files');
+    $is_database = $dataset->isDatabase();
     $dates = [];
 
     foreach (is_dir($dir) ? scandir($dir) ?: [] : [] as $name) {
       $copy = self::parse($name);
       $path = $dir . '/' . $name;
 
-      if ($copy?->dataset !== $dataset || $copy->extension !== ($is_files ? '' : 'sql') || !($is_files ? is_dir($path) : is_file($path))) {
+      if ($copy?->dataset !== $dataset || $copy->extension !== ($is_database ? 'sql' : '') || !($is_database ? is_file($path) : is_dir($path))) {
         continue;
       }
 

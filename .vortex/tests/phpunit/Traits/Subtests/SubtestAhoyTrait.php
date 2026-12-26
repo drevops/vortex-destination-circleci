@@ -407,6 +407,7 @@ trait SubtestAhoyTrait {
 <?php
 
 use DrevOps\VortexTooling\Copy;
+use DrevOps\VortexTooling\Dataset;
 use DrevOps\VortexTooling\LoadedCopy;
 use Symfony\Component\Process\Process;
 
@@ -418,7 +419,7 @@ print 'before: ' . var_export($loaded->recall(), TRUE) . PHP_EOL;
 $loaded->remember("client's \"dump\" \\ é.sql");
 print 'other name: ' . $loaded->recall() . PHP_EOL;
 $loaded->remember('db.prod.raw.20260101-000000.sql');
-$loaded->markSanitized(new Copy('db', 'local', TRUE, new DateTimeImmutable()));
+$loaded->markSanitized(new Copy(Dataset::Db, 'local', TRUE, new DateTimeImmutable()));
 print 'sanitized: ' . $loaded->recall() . PHP_EOL;
 
 PROBE);

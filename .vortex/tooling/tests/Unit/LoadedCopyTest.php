@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling\Tests\Unit;
 
 use DrevOps\VortexTooling\Copy;
+use DrevOps\VortexTooling\Dataset;
 use DrevOps\VortexTooling\LoadedCopy;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,7 +54,7 @@ class LoadedCopyTest extends UnitTestCase {
     $this->stored = $stored;
     $loaded = $this->createLoadedCopy();
 
-    $loaded->markSanitized(new Copy('db', 'local', FALSE, new \DateTimeImmutable('2026-12-26 09:00:00 UTC'), 'sql'));
+    $loaded->markSanitized(new Copy(Dataset::Db, 'local', FALSE, new \DateTimeImmutable('2026-12-26 09:00:00 UTC'), 'sql'));
 
     $this->assertSame($expected, $loaded->recall());
   }
