@@ -119,6 +119,26 @@ Acquia, set `VORTEX_SANITIZER_PATH` to a writable directory in the
 environment's variables. Choose one that only the site's own user can write to,
 because the command runs the file it finds there.
 
+### How the application gets the hosting's CLI
+
+Commands that reach Lagoon or Acquia run the hosting's own CLI: `lagoon` or
+`acli`. Each one is found or downloaded in the same way as `sanitizer`, with
+these variables:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VORTEX_LAGOONCLI_VERSION` | `v0.33.0` | Lagoon CLI version to download |
+| `VORTEX_LAGOONCLI_PATH` | `.artifacts/tmp` | Directory for the download and the temporary login |
+| `VORTEX_ACLI_VERSION` | `2.61.3` | Acquia CLI version to download |
+| `VORTEX_ACLI_PATH` | `.artifacts/tmp` | Directory for the download and the temporary login |
+
+The login comes from your project's variables. For Lagoon, set
+`VORTEX_HOSTING_LAGOON_PROJECT`. For Acquia, set `VORTEX_HOSTING_ACQUIA_KEY`
+and `VORTEX_HOSTING_ACQUIA_SECRET` in `.env.local`, because they're secrets.
+
+Each command logs in with a temporary configuration and removes it when it
+ends. Your own `lagoon` and `acli` configuration stays unchanged.
+
 ### Pull a database
 
 `vortex pull db` downloads the newest copy of the database from a depot, the
