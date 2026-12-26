@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 ##
-# Install 'drevops/vortex-tooling' into 'vendor/drevops/' and link its binaries.
+# Install 'drevops/vortex-tooling' and the libraries it requires into 'vendor/'.
 #
-# Host-side recipes (ahoy fetch-db, ahoy deploy, ahoy doctor, etc.) need
-# the shipped Vortex scripts before the project's full 'composer install'
-# has run. This script installs only that single package via a throwaway
-# Composer project in 'vendor-temp/', so the project's main vendor/ and
-# composer.lock are not touched.
+# Host-side recipes (ahoy fetch-db, ahoy deploy, ahoy doctor, etc.) and the
+# 'vendor/bin/vortex' application need the package before the project's full
+# 'composer install' has run. This script installs it via a throwaway Composer
+# project in 'vendor-temp/' and copies the result into 'vendor/'. A later
+# 'composer install' replaces everything copied. The project's composer.lock is
+# not touched.
 #
-# Idempotent: exits early if 'vendor/drevops/vortex-tooling/' already exists.
+# In a 'vendor/' that Composer has already installed, only the missing tooling
+# package and its binaries are added.
+#
+# Idempotent: exits early if the package, its binaries and the autoloader exist.
 #
 # Patches declared for 'drevops/vortex-tooling' in the project composer.json
 # under 'extra.patches' (and the optional 'extra.patches-file') are copied
@@ -57,10 +61,10 @@ composer_run() {
 }
 
 # Already installed - nothing to do. If the package is present but its
-# 'vendor/bin/' proxies are missing (a workspace bootstrapped before the
-# binaries were surfaced), remove it so the install below re-creates both.
+# 'vendor/bin/' proxies or the autoloader are missing, remove it so the install
+# below re-creates all of them.
 if [ -d ./vendor/drevops/vortex-tooling ]; then
-  if compgen -G './vendor/bin/vortex-*' >/dev/null; then
+  if [ -f ./vendor/autoload.php ] && compgen -G './vendor/bin/vortex-*' >/dev/null; then
     exit 0
   fi
   rm -rf ./vendor/drevops/vortex-tooling
@@ -82,14 +86,32 @@ if [ -n "${VORTEX_COMPOSER_PACKAGE_TOKEN:-}" ]; then
 fi
 xtrace_on
 
-# Resolve the version constraint to install. Prefer the exact version from
-# composer.lock; fall back to the constraint declared in composer.json.
-version=
-[ -f composer.lock ] && version=$(composer show drevops/vortex-tooling --locked 2>/dev/null | awk '/^versions/{print $NF}') || true
-[ -z "${version}" ] && version=$(php -r 'echo json_decode(file_get_contents("composer.json"))->require->{"drevops/vortex-tooling"};')
+# Bootstrap a throwaway Composer project that requires only the tooling: at the
+# version from composer.lock, or at the constraint from composer.json when it is
+# not locked.
+#
+# A conflict with every version other than the locked one holds the libraries at
+# their locked versions. Development versions are left out because they can come
+# from a repository that the throwaway project does not have. Advisories do not
+# block a locked version, so a new one cannot break the bootstrap.
+# shellcheck disable=SC2016
+php -r '
+  $name = "drevops/vortex-tooling";
+  $lock = is_file("composer.lock") ? json_decode(file_get_contents("composer.lock"), TRUE) : [];
+  $locked = array_column($lock["packages"] ?? [], "version", "name");
+  $project = ["require" => [$name => $locked[$name] ?? json_decode(file_get_contents("composer.json"), TRUE)["require"][$name]]];
 
-# Bootstrap a throwaway Composer project that requires only the tooling.
-echo "{\"require\":{\"drevops/vortex-tooling\":\"${version}\"}}" >vendor-temp/composer.json
+  if (isset($locked[$name])) {
+    unset($locked[$name]);
+    $pinned = array_filter($locked, fn($version) => !preg_match("/^dev-|-dev$/", $version));
+    $project["conflict"] = (object) array_map(fn($version) => "!=" . $version, $pinned);
+    $project["minimum-stability"] = "dev";
+    $project["prefer-stable"] = TRUE;
+    $project["config"]["policy"]["advisories"]["block"] = FALSE;
+  }
+
+  file_put_contents("vendor-temp/composer.json", json_encode($project));
+'
 
 #;< VORTEX_DEV
 # In dev mode the package is not yet on Packagist, so add a path repository
@@ -135,18 +157,26 @@ if ! grep -q 'Vortex 2.x tooling' vendor-temp/vendor/drevops/vortex-tooling/comp
 fi
 #;> VORTEX_DEV
 
-mv vendor-temp/vendor/drevops/vortex-tooling vendor/drevops/
+# Keep the binaries aside until everything they load is in place, so an
+# interrupted run is not taken for a finished one.
+mv vendor-temp/vendor/bin vendor-temp/bin
 
-# Expose the surfaced tooling binaries under 'vendor/bin/' too, so host-side
-# recipes can invoke 'vendor/bin/vortex-*' before the project's full
-# 'composer install' has generated them. The throwaway install created the bin
-# proxies in 'vendor-temp/vendor/bin/'; their relative targets resolve once the
-# proxies sit alongside the package under 'vendor/'.
-if [ -d vendor-temp/vendor/bin ]; then
-  mkdir -p vendor/bin
-  for bin in vendor-temp/vendor/bin/vortex-*; do
-    [ -e "${bin}" ] && mv "${bin}" vendor/bin/
-  done
+if [ -f vendor/composer/installed.json ]; then
+  # Composer manages this 'vendor/', so its libraries and autoloader stay as is.
+  mv vendor-temp/vendor/drevops/vortex-tooling vendor/drevops/
+else
+  # Without 'installed.json' Composer treats every package as not installed, so
+  # 'composer install' replaces all of them.
+  rm -f vendor-temp/vendor/composer/installed.json
+  cp -R vendor-temp/vendor/. vendor/
 fi
+
+# Expose the tooling binaries under 'vendor/bin/'. The throwaway install created
+# them as proxies with relative targets, which resolve once the proxies sit
+# alongside the package under 'vendor/'.
+mkdir -p vendor/bin
+for bin in vendor-temp/bin/vortex*; do
+  [ -e "${bin}" ] && mv "${bin}" vendor/bin/
+done
 
 pass "Finished Vortex tooling installation."

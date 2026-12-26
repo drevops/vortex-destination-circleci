@@ -178,6 +178,13 @@ trait SutTrait {
     if (is_dir($source)) {
       File::copy($source, $target);
       $this->linkToolingBinaries($sut_root, $target);
+
+      // The bootstrap script takes a missing autoloader for an unfinished
+      // installation and tries to resolve the package from packagist.
+      $autoloader = $sut_root . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
+      if (!file_exists($autoloader)) {
+        File::dump($autoloader, "<?php\n");
+      }
     }
   }
 
