@@ -52,6 +52,22 @@ class Variables {
   }
 
   /**
+   * Creates a copy with values that come before every other source.
+   *
+   * @param array<string, string> $values
+   *   Values of the command line, keyed by variable name.
+   *
+   * @return self
+   *   The copy.
+   */
+  public function with(array $values): self {
+    $variables = clone $this;
+    $variables->sources = [Settings::COMMAND_LINE => $values] + $this->sources;
+
+    return $variables;
+  }
+
+  /**
    * Gets a variable.
    *
    * @param string $name
@@ -77,7 +93,7 @@ class Variables {
    *   Values keyed by variable name.
    */
   public function all(): array {
-    return $this->sources['shell'] + $this->sources['.env.local'] + $this->sources['.env'];
+    return array_reduce($this->sources, static fn(array $all, array $values): array => $all + $values, []);
   }
 
   /**

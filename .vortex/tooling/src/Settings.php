@@ -125,10 +125,12 @@ class Settings {
       }
 
       try {
-        $variable = $this->findOption($setting, $input) ?? $variables->get($setting->variable);
+        $variable = $this->findOption($setting, $input) ?? $setting->findValue($variables);
 
         if ($this->getDefault($name) === NULL && ($variable->value ?? '') === '') {
-          throw new \UnexpectedValueException(sprintf('%s is required, but it is %s. %s.', $setting->variable, $variable instanceof Variable ? 'empty in ' . $variable->source : 'not set', $setting->description));
+          $names = implode(' or ', [$setting->variable, ...$setting->fallbacks]);
+
+          throw new \UnexpectedValueException(sprintf('%s is required, but it is %s. %s.', $names, $variable instanceof Variable ? 'empty in ' . $variable->source : 'not set', $setting->description));
         }
 
         if ($variable instanceof Variable) {
@@ -141,6 +143,29 @@ class Settings {
     }
 
     return $problems;
+  }
+
+  /**
+   * Finds the values that were given on the command line.
+   *
+   * @param \Symfony\Component\Console\Input\InputInterface $input
+   *   The command input.
+   *
+   * @return array<string, string>
+   *   Values keyed by variable name.
+   */
+  public function findGiven(InputInterface $input): array {
+    $given = [];
+
+    foreach ($this->settings as $setting) {
+      $variable = $this->findOption($setting, $input);
+
+      if ($variable instanceof Variable) {
+        $given[$setting->variable] = $variable->value;
+      }
+    }
+
+    return $given;
   }
 
   /**

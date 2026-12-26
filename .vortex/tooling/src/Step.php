@@ -20,12 +20,15 @@ class Step {
    *   The work. It throws an exception to fail the step.
    * @param string $changes
    *   What the step changes, such as 'the database'. Empty if nothing.
+   * @param bool $independent
+   *   Whether the later steps run even if this one fails.
    */
   public function __construct(
     public readonly string $name,
     public readonly string $description,
     public readonly \Closure $run,
     public readonly string $changes = '',
+    public readonly bool $independent = FALSE,
   ) {}
 
 }

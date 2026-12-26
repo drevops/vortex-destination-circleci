@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling;
 
 use Composer\InstalledVersions;
+use DrevOps\VortexTooling\Command\NotifyCommand;
 use DrevOps\VortexTooling\Command\ShowVariablesCommand;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Command\Command;
@@ -27,6 +28,7 @@ class Application extends ConsoleApplication {
     parent::__construct('Vortex', (string) InstalledVersions::getPrettyVersion('drevops/vortex-tooling'));
 
     $this->addCommands([
+      new NotifyCommand(),
       new ShowVariablesCommand(),
     ]);
   }

@@ -74,7 +74,7 @@ symlink to `.vortex/tooling/`.
 - **Integration** - the template's PHPUnit functional tests in
   `.vortex/tests/` run the scripts end-to-end.
 - **Manual** - `tooling/playground/` holds PHP scripts that hit live
-  services (Slack, JIRA, New Relic). Not automated.
+  services (notification channels, Acquia, Lagoon). Not automated.
 
 **The `vortex` application**: `tooling/src/vortex` runs a Symfony Console
 application. 1 command is 1 class in `tooling/src/Command/` that extends

@@ -78,21 +78,23 @@ None stated by the owners.
 
 ### S1 `vortex` application
 
-- paths: `.vortex/tooling/src/vortex`, `.vortex/tooling/src/*.php`, `.vortex/tooling/src/Command/**`, `.vortex/tooling/src/Decision/**`
-- reached by: P4, P5
+- paths: `.vortex/tooling/src/vortex`, `.vortex/tooling/src/*.php`, `.vortex/tooling/src/Command/**`, `.vortex/tooling/src/Decision/**`, `.vortex/tooling/src/Notify/**`
+- reached by: P3, P4, P5
 - input: command line options, the shell environment, `.env.local` and `.env`.
   The `VORTEX_<dataset>_ORIGIN` and `VORTEX_<dataset>_DEPOT` variables, with or
   without a number, choose where data is pulled from and pushed to.
   `Places::findSharedLocations()` finds a depot at the location of another
   place, but only a command that calls it stops the push. The names of copies
-  say what is in them.
+  say what is in them. `vortex notify` reads deployment logs and the responses
+  of the notification services.
 - invariants:
   - I1 A command stops when the committed `.env` holds an approval, a production
     source or a value that turns sanitization off. Enforced:
     `.vortex/tooling/src/StartupCheck.php` `StartupCheck::findRefused()`.
   - I2 Secret values and URL credentials are replaced before printing. Enforced:
     `.vortex/tooling/src/Redactor.php` `Redactor`, and
-    `.vortex/tooling/src/Setting.php` `Setting::isSecret()`.
+    `.vortex/tooling/src/Setting.php` `Setting::isSecret()`. A setting that
+    declares `secret` is hidden by that value, not by its name.
   - I3 Child processes start from an argument list, without a shell. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::drush()`.
   - I17 A file with any other name than a copy's counts as raw, and a file gets a
@@ -112,7 +114,11 @@ None stated by the owners.
     `VortexCommand::CHANGES_WITHOUT_APPROVAL` lists it. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php`
     `VortexCommand::checkLevel()`.
-- sinks: Drush commands, terminal and CI log output
+  - I21 A request with credentials reaches only the configured host, because
+    redirects are not followed. Enforced: `.vortex/tooling/src/HttpClient.php`
+    `HttpClient::request()`.
+- sinks: Drush commands, terminal and CI log output, HTTP requests with
+  credentials, email
 
 ### S2 Tooling scripts
 
