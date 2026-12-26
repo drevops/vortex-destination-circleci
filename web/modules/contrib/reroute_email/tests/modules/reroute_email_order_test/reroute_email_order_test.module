@@ -1,0 +1,16 @@
+<?php
+
+/**
+ * @file
+ * Implements hook_mail_alter() to test the order of the implementations.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_mail_alter().
+ *
+ * @phpstan-param array<string, mixed> $message
+ */
+function reroute_email_order_test_mail_alter(array &$message): void {
+}
