@@ -33,26 +33,14 @@ class ToolDownloaderTest extends UnitTestCase {
    */
   protected BufferedOutput $output;
 
-  /**
-   * The search path to return to after a test.
-   */
-  protected string $originalPath;
-
   protected function setUp(): void {
     parent::setUp();
 
-    $this->originalPath = (string) getenv('PATH');
     $this->http = new RecordingHttpClient();
     $this->output = new BufferedOutput();
 
     mkdir(self::$tmp . '/bin');
     putenv('PATH=' . self::$tmp . '/bin');
-  }
-
-  protected function tearDown(): void {
-    putenv('PATH=' . $this->originalPath);
-
-    parent::tearDown();
   }
 
   public function testInstalledIsUsed(): void {

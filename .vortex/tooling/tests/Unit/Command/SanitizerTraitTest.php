@@ -19,26 +19,6 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('cli')]
 class SanitizerTraitTest extends CommandTestCase {
 
-  /**
-   * The search path to return to after a test.
-   */
-  protected string $originalPath;
-
-  protected function setUp(): void {
-    parent::setUp();
-
-    $this->originalPath = (string) getenv('PATH');
-
-    mkdir('bin');
-    putenv('PATH=' . self::$tmp . '/bin');
-  }
-
-  protected function tearDown(): void {
-    putenv('PATH=' . $this->originalPath);
-
-    parent::tearDown();
-  }
-
   public function testInstalledIsUsed(): void {
     $installed = self::$tmp . '/bin/sanitizer';
     file_put_contents($installed, '');
