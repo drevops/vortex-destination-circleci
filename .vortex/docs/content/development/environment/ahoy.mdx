@@ -62,9 +62,9 @@ holds `.ahoy.local.yml`, `.env`, and `.env.local`, and Git ignores
 
 Every command runs through the entrypoint at the bottom of `.ahoy.yml`. It
 loads your environment variables and makes sure the `drevops/vortex-tooling`
-package is in `vendor/`. On a fresh clone, the first command installs it,
-so host-side commands such as `ahoy doctor` and `ahoy fetch-db` work before
-you've run `composer install`.
+package is in `vendor/`. On a fresh clone, the first command installs it
+with the libraries it requires. Host-side commands such as `ahoy doctor` and
+`ahoy fetch-db` then work before you've run `composer install`.
 
 ## Configuration
 
