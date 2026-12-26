@@ -6,8 +6,8 @@ namespace DrevOps\VortexTooling\Tests\Fixtures\Command;
 
 use DrevOps\VortexTooling\Command\SanitizerTrait;
 use DrevOps\VortexTooling\Command\VortexCommand;
+use DrevOps\VortexTooling\HttpClient;
 use DrevOps\VortexTooling\ToolDownloader;
-use GuzzleHttp\ClientInterface;
 
 /**
  * A command that prints the path of the 'sanitizer' executable.
@@ -21,10 +21,10 @@ class SanitizerCommand extends VortexCommand {
   /**
    * Constructs the command.
    *
-   * @param \GuzzleHttp\ClientInterface|null $client
+   * @param \DrevOps\VortexTooling\HttpClient|null $http
    *   The HTTP client, or NULL for the default one.
    */
-  public function __construct(protected ?ClientInterface $client = NULL) {
+  public function __construct(protected ?HttpClient $http = NULL) {
     parent::__construct('sanitizer');
   }
 
@@ -39,7 +39,7 @@ class SanitizerCommand extends VortexCommand {
    * Creates the downloader.
    */
   protected function createToolDownloader(): ToolDownloader {
-    return $this->client instanceof ClientInterface ? new ToolDownloader($this->output, $this->client) : $this->createDefaultToolDownloader();
+    return $this->http instanceof HttpClient ? new ToolDownloader($this->output, $this->http) : $this->createDefaultToolDownloader();
   }
 
 }

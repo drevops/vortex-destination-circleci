@@ -5,16 +5,12 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling\Tests\Unit\Command;
 
 use DrevOps\VortexTooling\Command\SanitizerTrait;
+use DrevOps\VortexTooling\HttpResponse;
 use DrevOps\VortexTooling\Tests\Fixtures\Command\SanitizerCommand;
-use GuzzleHttp\Client;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
-use GuzzleHttp\Psr7\Response;
+use DrevOps\VortexTooling\Tests\Fixtures\RecordingHttpClient;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
-use Psr\Http\Message\RequestInterface;
 
 /**
  * Tests finding 'sanitizer' from a command.
@@ -58,15 +54,9 @@ class SanitizerTraitTest extends CommandTestCase {
   public function testDownload(string $env, string $version, string $path): void {
     file_put_contents('.env', $env);
 
-    $urls = [];
-    $stack = HandlerStack::create(new MockHandler([
-      new Response(200, [], hash('sha256', 'phar') . '  sanitizer.phar'),
-      new Response(200, [], 'phar'),
-    ]));
-    $stack->push(Middleware::tap(function (RequestInterface $request) use (&$urls): void {
-      $urls[] = (string) $request->getUri();
-    }));
-    $command = new SanitizerCommand(new Client(['handler' => $stack]));
+    $http = new RecordingHttpClient();
+    $http->responses = [new HttpResponse(200, hash('sha256', 'phar') . '  sanitizer.phar'), new HttpResponse(200, 'phar')];
+    $command = new SanitizerCommand($http);
 
     foreach (['downloads', 'uses it again'] as $message) {
       $tester = $this->runCommand(['command' => 'sanitizer'], $command);
@@ -76,7 +66,7 @@ class SanitizerTraitTest extends CommandTestCase {
     }
 
     $release = 'https://github.com/drevops/sanitizer/releases/download/' . $version;
-    $this->assertSame([$release . '/sanitizer-php-' . $version . '.sha256', $release . '/sanitizer.phar'], $urls);
+    $this->assertSame([$release . '/sanitizer-php-' . $version . '.sha256', $release . '/sanitizer.phar'], array_column($http->requests, 'url'));
     $this->assertStringEqualsFile($path, 'phar');
   }
 
@@ -88,12 +78,10 @@ class SanitizerTraitTest extends CommandTestCase {
   }
 
   public function testWrongChecksumStopsCommand(): void {
-    $handler = new MockHandler([
-      new Response(200, [], str_repeat('0', 64) . '  sanitizer.phar'),
-      new Response(200, [], 'phar'),
-    ]);
+    $http = new RecordingHttpClient();
+    $http->responses = [new HttpResponse(200, str_repeat('0', 64) . '  sanitizer.phar'), new HttpResponse(200, 'phar')];
 
-    $tester = $this->runCommand(['command' => 'sanitizer'], new SanitizerCommand(new Client(['handler' => HandlerStack::create($handler)])));
+    $tester = $this->runCommand(['command' => 'sanitizer'], new SanitizerCommand($http));
 
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringNotContainsString('found:', $tester->getDisplay());

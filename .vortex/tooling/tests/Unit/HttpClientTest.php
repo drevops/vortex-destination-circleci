@@ -84,6 +84,21 @@ class HttpClientTest extends UnitTestCase {
     $this->assertSame([307, ''], [$response->status, $response->body]);
   }
 
+  public function testFetch(): void {
+    $response = (new HttpClient())->fetch(self::$url . '/file?a=b');
+
+    $this->assertTrue($response->isOk());
+    $this->assertSame(['method' => 'GET', 'uri' => '/file?a=b', 'type' => NULL, 'key' => NULL, 'body' => ''], $response->decode());
+  }
+
+  public function testFetchFollowsOnlyHttps(): void {
+    $response = (new HttpClient())->fetch(self::$url . '/redirect');
+
+    $this->assertFalse($response->isOk());
+    $this->assertSame(307, $response->status);
+    $this->assertNotSame('', $response->error, 'The redirect was followed until its protocol was refused.');
+  }
+
   public function testNoResponse(): void {
     $response = (new HttpClient())->request('GET', 'http://127.0.0.1:' . self::findFreePort());
 

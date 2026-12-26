@@ -4,16 +4,10 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Tests\Unit;
 
+use DrevOps\VortexTooling\HttpResponse;
+use DrevOps\VortexTooling\Tests\Fixtures\RecordingHttpClient;
 use DrevOps\VortexTooling\Tool;
 use DrevOps\VortexTooling\ToolDownloader;
-use GuzzleHttp\Client;
-use GuzzleHttp\Exception\ConnectException;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
-use GuzzleHttp\Psr7\Request;
-use GuzzleHttp\Psr7\Response;
-use Psr\Http\Message\RequestInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -30,11 +24,9 @@ class ToolDownloaderTest extends UnitTestCase {
   const BINARY = "#!/bin/sh\necho example\n";
 
   /**
-   * Requests that were sent.
-   *
-   * @var list<array{request: \Psr\Http\Message\RequestInterface, options: array<string, mixed>}>
+   * The HTTP client of the downloader.
    */
-  protected array $requests = [];
+  protected RecordingHttpClient $http;
 
   /**
    * The output of the downloader.
@@ -50,7 +42,7 @@ class ToolDownloaderTest extends UnitTestCase {
     parent::setUp();
 
     $this->originalPath = (string) getenv('PATH');
-    $this->requests = [];
+    $this->http = new RecordingHttpClient();
     $this->output = new BufferedOutput();
 
     mkdir(self::$tmp . '/bin');
@@ -69,7 +61,7 @@ class ToolDownloaderTest extends UnitTestCase {
     chmod($installed, 0755);
 
     $this->assertSame($installed, $this->createDownloader()->find($this->createTool()));
-    $this->assertSame([], $this->requests);
+    $this->assertSame([], $this->http->requests);
     $this->assertDirectoryDoesNotExist(self::$tmp . '/cache');
   }
 
@@ -77,13 +69,14 @@ class ToolDownloaderTest extends UnitTestCase {
   public function testDownload(string $checksums): void {
     $path = self::$tmp . '/cache/tools/example-1.2.3';
 
-    $actual = $this->createDownloader(new Response(200, [], $checksums), new Response(200, [], self::BINARY))->find($this->createTool());
+    $actual = $this->createDownloader(new HttpResponse(200, $checksums), new HttpResponse(200, self::BINARY))->find($this->createTool());
 
     $this->assertSame($path, $actual);
     $this->assertStringEqualsFile($path, self::BINARY);
     $this->assertTrue(is_executable($path));
     $this->assertSame(['example-1.2.3'], $this->findSaved());
-    $this->assertSame(['https://example.com/1.2.3/sums.txt', 'https://example.com/1.2.3/example.phar'], $this->findRequestedUrls());
+    $this->assertSame(['https://example.com/1.2.3/sums.txt', 'https://example.com/1.2.3/example.phar'], array_column($this->http->requests, 'url'));
+    $this->assertSame(['FETCH', 'FETCH'], array_column($this->http->requests, 'method'), 'Redirects are followed.');
     $this->assertSame(sprintf('Downloading example 1.2.3 to "%s".' . PHP_EOL, $path), $this->output->fetch());
   }
 
@@ -102,17 +95,17 @@ class ToolDownloaderTest extends UnitTestCase {
   }
 
   public function testDownloadIsReused(): void {
-    $downloader = $this->createDownloader(new Response(200, [], $this->createChecksums()), new Response(200, [], self::BINARY));
+    $downloader = $this->createDownloader(new HttpResponse(200, $this->createChecksums()), new HttpResponse(200, self::BINARY));
 
     $first = $downloader->find($this->createTool());
     $second = $downloader->find($this->createTool());
 
     $this->assertSame($first, $second);
-    $this->assertCount(2, $this->requests);
+    $this->assertCount(2, $this->http->requests);
   }
 
   public function testOtherVersionIsDownloaded(): void {
-    $responses = [new Response(200, [], $this->createChecksums()), new Response(200, [], self::BINARY)];
+    $responses = [new HttpResponse(200, $this->createChecksums()), new HttpResponse(200, self::BINARY)];
     $downloader = $this->createDownloader(...$responses, ...$responses);
 
     $downloader->find($this->createTool());
@@ -135,26 +128,17 @@ class ToolDownloaderTest extends UnitTestCase {
   }
 
   public static function dataProviderDownloadFails(): array {
-    $checksums = new Response(200, [], hash('sha256', self::BINARY) . '  example.phar');
+    $checksums = new HttpResponse(200, hash('sha256', self::BINARY) . '  example.phar');
 
     return [
-      'wrong checksum' => [[$checksums, new Response(200, [], 'changed')], 'The checksum of "https://example.com/1.2.3/example.phar" does not match the one in "https://example.com/1.2.3/sums.txt". The download was removed.'],
-      'empty download' => [[$checksums, new Response(200)], 'does not match'],
-      'no entry in the checksums' => [[new Response(200, [], str_repeat('0', 64) . '  other.phar')], '"https://example.com/1.2.3/sums.txt" has no checksum of "example.phar".'],
-      'invalid checksum' => [[new Response(200, [], 'abc  example.phar')], 'has no checksum of "example.phar"'],
-      'no checksums' => [[new Response(404, [], '<html>')], 'Failed to download "https://example.com/1.2.3/sums.txt": the server answered 404 Not Found.'],
-      'no file' => [[$checksums, new Response(404, [], 'Not Found')], 'Failed to download "https://example.com/1.2.3/example.phar": the server answered 404 Not Found.'],
-      'no connection' => [[$checksums, new ConnectException('Connection refused', new Request('GET', 'https://example.com'))], 'Connection refused'],
+      'wrong checksum' => [[$checksums, new HttpResponse(200, 'changed')], 'The checksum of "https://example.com/1.2.3/example.phar" does not match the one in "https://example.com/1.2.3/sums.txt". The download was discarded.'],
+      'empty download' => [[$checksums, new HttpResponse(200)], 'does not match'],
+      'no entry in the checksums' => [[new HttpResponse(200, str_repeat('0', 64) . '  other.phar')], '"https://example.com/1.2.3/sums.txt" has no checksum of "example.phar".'],
+      'invalid checksum' => [[new HttpResponse(200, 'abc  example.phar')], 'has no checksum of "example.phar"'],
+      'no checksums' => [[new HttpResponse(404, '<html>')], 'Failed to download "https://example.com/1.2.3/sums.txt": 404.'],
+      'no file' => [[$checksums, new HttpResponse(404, 'Not Found')], 'Failed to download "https://example.com/1.2.3/example.phar": 404.'],
+      'no connection' => [[$checksums, new HttpResponse(0, error: 'Connection refused')], 'Failed to download "https://example.com/1.2.3/example.phar": 0 (Connection refused).'],
     ];
-  }
-
-  public function testOnlyHttpsRedirects(): void {
-    $this->createDownloader(new Response(200, [], $this->createChecksums()), new Response(200, [], self::BINARY))->find($this->createTool());
-
-    foreach ($this->requests as $request) {
-      $this->assertIsArray($request['options']['allow_redirects']);
-      $this->assertSame(['https'], $request['options']['allow_redirects']['protocols']);
-    }
   }
 
   #[DataProvider('dataProviderDirectoryNotWritable')]
@@ -208,13 +192,10 @@ class ToolDownloaderTest extends UnitTestCase {
     return new Tool('example', $version, $release . '/example.phar', $release . '/sums.txt', $directory ?? self::$tmp . '/cache/tools/', 'VORTEX_EXAMPLE_PATH');
   }
 
-  protected function createDownloader(Response|\Throwable ...$responses): ToolDownloader {
-    $stack = HandlerStack::create(new MockHandler(array_values($responses)));
-    $stack->push(Middleware::tap(function (RequestInterface $request, array $options): void {
-      $this->requests[] = ['request' => $request, 'options' => $options];
-    }));
+  protected function createDownloader(HttpResponse ...$responses): ToolDownloader {
+    $this->http->responses = array_values($responses);
 
-    return new ToolDownloader($this->output, new Client(['handler' => $stack]));
+    return new ToolDownloader($this->output, $this->http);
   }
 
   protected function createChecksums(): string {
@@ -223,10 +204,6 @@ class ToolDownloaderTest extends UnitTestCase {
 
   protected function findSaved(): array {
     return array_map(basename(...), glob(self::$tmp . '/cache/tools/*') ?: []);
-  }
-
-  protected function findRequestedUrls(): array {
-    return array_map(static fn(array $request): string => (string) $request['request']->getUri(), $this->requests);
   }
 
 }

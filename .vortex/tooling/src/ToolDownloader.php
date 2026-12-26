@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling;
 
-use GuzzleHttp\Client;
-use GuzzleHttp\ClientInterface;
-use GuzzleHttp\Exception\BadResponseException;
-use GuzzleHttp\Exception\GuzzleException;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Process\ExecutableFinder;
@@ -18,26 +14,16 @@ use Symfony\Component\Process\ExecutableFinder;
 class ToolDownloader {
 
   /**
-   * Options of every request.
-   */
-  const REQUEST_OPTIONS = [
-    'allow_redirects' => ['protocols' => ['https']],
-    'connect_timeout' => 30,
-    'http_errors' => TRUE,
-    'timeout' => 300,
-  ];
-
-  /**
    * Constructs the downloader.
    *
    * @param \Symfony\Component\Console\Output\OutputInterface $output
    *   The output to report a download to.
-   * @param \GuzzleHttp\ClientInterface $client
+   * @param \DrevOps\VortexTooling\HttpClient $http
    *   The HTTP client.
    */
   public function __construct(
     protected OutputInterface $output,
-    protected ClientInterface $client = new Client(),
+    protected HttpClient $http = new HttpClient(),
   ) {}
 
   /**
@@ -81,17 +67,17 @@ class ToolDownloader {
     $this->output->writeln(sprintf('Downloading %s %s to "%s".', $tool->command, $tool->version, OutputFormatter::escape($path)));
 
     $expected = $this->fetchChecksum($tool);
+    $contents = $this->fetch($tool->url);
+
+    if (!hash_equals($expected, hash('sha256', $contents))) {
+      throw new \RuntimeException(sprintf('The checksum of "%s" does not match the one in "%s". The download was discarded.', $tool->url, $tool->checksumsUrl));
+    }
+
     // Another process can download the same tool at the same time.
     $temporary = sprintf('%s.%s.tmp', $path, bin2hex(random_bytes(8)));
 
     try {
-      $this->request($tool->url, ['sink' => $temporary]);
-
-      if (!hash_equals($expected, (string) hash_file('sha256', $temporary))) {
-        throw new \RuntimeException(sprintf('The checksum of "%s" does not match the one in "%s". The download was removed.', $tool->url, $tool->checksumsUrl));
-      }
-
-      if (!chmod($temporary, 0755) || !rename($temporary, $path)) {
+      if (file_put_contents($temporary, $contents) !== strlen($contents) || !chmod($temporary, 0755) || !rename($temporary, $path)) {
         // @codeCoverageIgnoreStart
         throw new \RuntimeException(sprintf('Cannot save %s to "%s".', $tool->command, $path));
         // @codeCoverageIgnoreEnd
@@ -99,7 +85,9 @@ class ToolDownloader {
     }
     finally {
       if (file_exists($temporary)) {
+        // @codeCoverageIgnoreStart
         unlink($temporary);
+        // @codeCoverageIgnoreEnd
       }
     }
   }
@@ -114,7 +102,7 @@ class ToolDownloader {
    *   The SHA-256 checksum.
    */
   protected function fetchChecksum(Tool $tool): string {
-    $checksums = $this->request($tool->checksumsUrl);
+    $checksums = $this->fetch($tool->checksumsUrl);
     $name = basename($tool->url);
 
     if (preg_match('/^([0-9a-f]{64}) [ *]' . preg_quote($name, '/') . '\r?$/mi', $checksums, $matches) !== 1) {
@@ -125,31 +113,22 @@ class ToolDownloader {
   }
 
   /**
-   * Sends a GET request.
+   * Fetches a file.
    *
    * @param string $url
    *   The URL.
-   * @param array{sink?: string} $options
-   *   More request options.
    *
    * @return string
-   *   The response body. Empty if the 'sink' option names a file.
+   *   The contents.
    */
-  protected function request(string $url, array $options = []): string {
-    try {
-      $response = $this->client->request('GET', $url, $options + self::REQUEST_OPTIONS);
-    }
-    catch (BadResponseException $exception) {
-      // The message of the exception has a part of the response body.
-      $response = $exception->getResponse();
+  protected function fetch(string $url): string {
+    $response = $this->http->fetch($url);
 
-      throw new \RuntimeException(sprintf('Failed to download "%s": the server answered %d %s.', $url, $response->getStatusCode(), $response->getReasonPhrase()), 0, $exception);
-    }
-    catch (GuzzleException $exception) {
-      throw new \RuntimeException(sprintf('Failed to download "%s": %s', $url, $exception->getMessage()), 0, $exception);
+    if (!$response->isOk()) {
+      throw new \RuntimeException(sprintf('Failed to download "%s": %s.', $url, $response->describe()));
     }
 
-    return isset($options['sink']) ? '' : (string) $response->getBody();
+    return $response->body;
   }
 
 }
