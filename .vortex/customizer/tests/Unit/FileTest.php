@@ -31,7 +31,7 @@ class FileTest extends UnitTestCase {
   }
 
   public function testProtectGenerated(): void {
-    $dir = self::$tmp . '/protected';
+    $dir = File::toForwardSlashes(self::$tmp) . '/protected';
     File::dump($dir . '/vendor/composer/installed.json', (string) json_encode([
       'packages' => [
         ['name' => 'drupal/core', 'install-path' => '../../web/core'],
