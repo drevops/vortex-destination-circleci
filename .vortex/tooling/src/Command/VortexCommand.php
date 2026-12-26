@@ -398,7 +398,7 @@ abstract class VortexCommand extends Command {
       $details['Data'] = $decision->data === Mark::Raw ? 'real data' : 'sanitized';
     }
 
-    if ($decision->level === Level::Strict) {
+    if ($facts->isReplacingProtected() || $decision->level === Level::Strict) {
       $details['Changes'] = sprintf("REPLACES PRODUCTION'S %s", $facts->dataset->isFiles() ? 'FILES' : 'DATABASE');
     }
 

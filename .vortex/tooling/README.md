@@ -78,7 +78,9 @@ depends on the change:
   terminal, as in CI, the command runs without asking.
 - A command that replaces Production's database or files asks you to type
   the environment's name. It refuses to run with `--yes` or without a
-  terminal.
+  terminal. The exception is `VORTEX_PROVISION_OVERRIDE_DB=1`, which lets
+  every deployment replace Production's database. Set it on Production only
+  when you want that.
 
 ### Settings that `.env` can't contain
 

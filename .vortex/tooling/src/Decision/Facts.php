@@ -105,4 +105,14 @@ readonly class Facts {
     return $this->location === Location::Production && $this->dataset->isSiteData() && $this->hasData;
   }
 
+  /**
+   * Checks whether the project's setting replaces Production's database.
+   *
+   * @return bool
+   *   TRUE if 'provision' replaces it without a person who types its name.
+   */
+  public function isReplacingProtected(): bool {
+    return $this->operation === Operation::Provision && $this->override === Override::On && $this->isProtected();
+  }
+
 }

@@ -13,6 +13,7 @@ use DrevOps\VortexTooling\Decision\Level;
 use DrevOps\VortexTooling\Decision\Location;
 use DrevOps\VortexTooling\Decision\Mark;
 use DrevOps\VortexTooling\Decision\Operation;
+use DrevOps\VortexTooling\Decision\Override;
 use DrevOps\VortexTooling\Decision\Place;
 use DrevOps\VortexTooling\Decision\Reach;
 use DrevOps\VortexTooling\Settings;
@@ -379,6 +380,7 @@ class VortexCommandTest extends CommandTestCase {
       'corrected' => [new Facts(Operation::Pull, Location::Hosting, place: Place::ImageDepot, copy: Mark::Sanitized, hasDumpDepot: TRUE), 0, '  vortex example --from=depot'],
       'confirm' => [new Facts(Operation::Write), 0, 'The approval level is "confirm".'],
       'strict' => [new Facts(Operation::Pull, Location::Production, dataset: Dataset::Files, place: Place::Environment, isPlaceNamed: TRUE, hasData: TRUE), 0, "REPLACES PRODUCTION'S FILES"],
+      'override on Production' => [new Facts(Operation::Provision, Location::Production, copy: Mark::Raw, hasData: TRUE, override: Override::On), 0, "REPLACES PRODUCTION'S DATABASE"],
       'question' => [new Facts(Operation::Provision, remote: Reach::Missing), 1, 'That environment does not exist yet.'],
       'refused' => [new Facts(Operation::Import), 1, 'There is no copy to use.'],
     ];
