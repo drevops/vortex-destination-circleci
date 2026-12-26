@@ -210,9 +210,14 @@ EOF
    */
   protected function apply(Answers $answers, Engine $tui, Config $config, bool $interactive): void {
     $webroot = $answers->values[Webroot::id()] ?? NULL;
+    $webroots = [Webroot::WEB];
 
-    $action = function () use ($answers, $tui, $config, $webroot): void {
-      File::protectGenerated((string) $config->getDst(), array_values(array_unique([Webroot::WEB, is_string($webroot) ? $webroot : Webroot::WEB])));
+    if (is_string($webroot) && $webroot !== Webroot::WEB) {
+      $webroots[] = $webroot;
+    }
+
+    $action = function () use ($answers, $tui, $config, $webroots): void {
+      File::protectGenerated((string) $config->getDst(), $webroots);
 
       try {
         (new Processor())->apply($answers, $tui->registry(), $config, VortexForm::PROCESSORS, VortexForm::WEIGHTS);

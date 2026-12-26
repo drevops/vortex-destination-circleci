@@ -158,8 +158,8 @@ class Internal extends AbstractHandler {
     // Execute all queued batch tasks from all handlers.
     File::runDirectoryTasks($this->config->get(Config::TMP));
 
-    // The badge in 'README.md' marks an installed project, so the file is put in
-    // place only after everything else is processed.
+    // The badge in 'README.md' marks an installed project, so the file is
+    // put in place only after everything else is processed.
     if (file_exists($t . DIRECTORY_SEPARATOR . 'README.dist.md')) {
       rename($t . DIRECTORY_SEPARATOR . 'README.dist.md', $t . DIRECTORY_SEPARATOR . 'README.md');
     }

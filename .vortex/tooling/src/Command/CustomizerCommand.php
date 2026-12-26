@@ -13,7 +13,6 @@ use DrevOps\VortexTooling\Redactor;
 use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\StepScripts;
 use Symfony\Component\Console\Formatter\OutputFormatter;
-use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Process\Process;
@@ -343,19 +342,22 @@ abstract class CustomizerCommand extends VortexCommand {
       return $this->path;
     }
 
-    if ($this->downloaded === NULL) {
-      // The customizer rewrites the project's files, except those in 'vendor'.
-      $dir = getcwd() . '/vendor';
-
-      if (!is_dir($dir) && !@mkdir($dir, 0777, TRUE)) {
-        throw new \RuntimeException(sprintf('The directory %s cannot be created.', $dir));
-      }
-
-      $this->downloaded = sprintf('%s/vortex-%s.phar', $dir, bin2hex(random_bytes(8)));
-      $this->download($this->downloaded);
+    if ($this->downloaded !== NULL) {
+      return $this->downloaded;
     }
 
-    return $this->downloaded;
+    // The customizer rewrites the project's files, except those in 'vendor'.
+    $dir = getcwd() . '/vendor';
+
+    if (!is_dir($dir) && !@mkdir($dir, 0777, TRUE)) {
+      throw new \RuntimeException(sprintf('The directory %s cannot be created.', $dir));
+    }
+
+    $path = sprintf('%s/vortex-%s.phar', $dir, bin2hex(random_bytes(8)));
+    $this->downloaded = $path;
+    $this->download($path);
+
+    return $path;
   }
 
   /**

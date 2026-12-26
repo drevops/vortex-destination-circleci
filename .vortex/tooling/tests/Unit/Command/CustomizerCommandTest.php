@@ -202,6 +202,20 @@ PHP;
     $this->assertStringContainsString('The customizer missing.phar does not exist. Check VORTEX_CUSTOMIZER_PATH.', $tester->getErrorOutput());
   }
 
+  /**
+   * Tests the download and its check.
+   *
+   * @param list<\DrevOps\VortexTooling\HttpResponse> $responses
+   *   The responses, in the order of the requests.
+   * @param array<string, bool> $options
+   *   The options of the command.
+   * @param string $env
+   *   The content of '.env'.
+   * @param bool $is_run
+   *   Whether the customizer runs.
+   * @param string $expected
+   *   Text in the output.
+   */
   #[DataProvider('dataProviderDownload')]
   public function testDownload(array $responses, array $options, string $env, bool $is_run, string $expected): void {
     $this->http->responses = $responses;

@@ -293,7 +293,7 @@ class ConfigureCommandTest extends FunctionalTestCase {
   /**
    * An existing project keeps its own files when an answer changes.
    */
-  #[DataProvider('dataProviderTemplateBecomesProject')]
+  #[DataProvider('dataProviderExistingProjectKeepsItsFiles')]
   public function testExistingProjectKeepsItsFiles(string $webroot): void {
     $this->installProject([InstallCommand::OPTION_PROMPTS => (string) json_encode([Webroot::id() => $webroot])]);
 
@@ -319,6 +319,17 @@ class ConfigureCommandTest extends FunctionalTestCase {
     foreach ($custom as $path => $content) {
       $this->assertSame($content, @file_get_contents(self::$sut . '/' . $path), sprintf('%s should not change', $path));
     }
+  }
+
+  /**
+   * Data provider for testExistingProjectKeepsItsFiles().
+   *
+   * @return \Iterator<string, array{string}>
+   *   Test data.
+   */
+  public static function dataProviderExistingProjectKeepsItsFiles(): \Iterator {
+    yield 'shipped web root' => ['web'];
+    yield 'renamed web root' => ['docroot'];
   }
 
   /**
