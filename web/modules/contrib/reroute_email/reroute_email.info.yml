@@ -1,0 +1,14 @@
+# Reroute Email module info file.
+name: 'Reroute Email'
+description: 'Reroutes emails send from the site to a predefined email. Useful for test sites.'
+package: Development
+type: module
+# Provide support for two major Drupal core versions: 10 (from 10.3) and 11.
+core_version_requirement: ^10.3 || ^11
+# Link to the module configuration page.
+configure: reroute_email.settings
+
+# Information added by Drupal.org packaging script on 2026-12-21
+version: '2.3.0'
+project: 'reroute_email'
+datestamp: 1797845261
