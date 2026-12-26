@@ -6,7 +6,7 @@ namespace DrevOps\VortexTooling\Tests\Unit\Command;
 
 use AlexSkrypnyk\Prompty\PromptyTestTrait;
 use DrevOps\VortexTooling\Command\VortexCommand;
-use DrevOps\VortexTooling\Decision\Dataset;
+use DrevOps\VortexTooling\Dataset;
 use DrevOps\VortexTooling\Decision\Decision;
 use DrevOps\VortexTooling\Decision\Facts;
 use DrevOps\VortexTooling\Decision\Level;
@@ -14,7 +14,7 @@ use DrevOps\VortexTooling\Decision\Location;
 use DrevOps\VortexTooling\Decision\Mark;
 use DrevOps\VortexTooling\Decision\Operation;
 use DrevOps\VortexTooling\Decision\Override;
-use DrevOps\VortexTooling\Decision\Place;
+use DrevOps\VortexTooling\Decision\PlaceType;
 use DrevOps\VortexTooling\Decision\Reach;
 use DrevOps\VortexTooling\Settings;
 use DrevOps\VortexTooling\StartupCheck;
@@ -281,7 +281,7 @@ class VortexCommandTest extends CommandTestCase {
 
     $facts = match ($level) {
       Level::None => new Facts(Operation::Export, hasData: TRUE),
-      Level::Timeout => new Facts(Operation::Pull, Location::Hosting, place: Place::ImageDepot, copy: Mark::Sanitized, hasDumpDepot: TRUE),
+      Level::Timeout => new Facts(Operation::Pull, Location::Hosting, place: PlaceType::ImageDepot, copy: Mark::Sanitized, hasDumpDepot: TRUE),
       Level::Confirm => new Facts(Operation::Import, mark: Mark::Raw, copy: Mark::Raw),
       Level::Strict => new Facts(Operation::Import, Location::Production, mark: Mark::Raw, copy: Mark::Raw, isCopyNamed: TRUE, hasData: TRUE, environment: 'live'),
     };
@@ -377,9 +377,9 @@ class VortexCommandTest extends CommandTestCase {
 
   public static function dataProviderDryRun(): array {
     return [
-      'corrected' => [new Facts(Operation::Pull, Location::Hosting, place: Place::ImageDepot, copy: Mark::Sanitized, hasDumpDepot: TRUE), 0, '  vortex example --from=depot'],
+      'corrected' => [new Facts(Operation::Pull, Location::Hosting, place: PlaceType::ImageDepot, copy: Mark::Sanitized, hasDumpDepot: TRUE), 0, '  vortex example --from=depot'],
       'confirm' => [new Facts(Operation::Write), 0, 'The approval level is "confirm".'],
-      'strict' => [new Facts(Operation::Pull, Location::Production, dataset: Dataset::Files, place: Place::Environment, isPlaceNamed: TRUE, hasData: TRUE), 0, "REPLACES PRODUCTION'S FILES"],
+      'strict' => [new Facts(Operation::Pull, Location::Production, dataset: Dataset::Files, place: PlaceType::Environment, isPlaceNamed: TRUE, hasData: TRUE), 0, "REPLACES PRODUCTION'S FILES"],
       'override on Production' => [new Facts(Operation::Provision, Location::Production, copy: Mark::Raw, hasData: TRUE, override: Override::On), 0, "REPLACES PRODUCTION'S DATABASE"],
       'question' => [new Facts(Operation::Provision, remote: Reach::Missing), 1, 'That environment does not exist yet.'],
       'refused' => [new Facts(Operation::Import), 1, 'There is no copy to use.'],
@@ -430,7 +430,7 @@ class VortexCommandTest extends CommandTestCase {
   public function testCommandThatCannotBeCorrected(): void {
     self::envSet('VORTEX_EXAMPLE_PLACE', 'here');
 
-    $facts = new Facts(Operation::Pull, Location::Hosting, place: Place::ImageDepot, copy: Mark::Sanitized, hasDumpDepot: TRUE);
+    $facts = new Facts(Operation::Pull, Location::Hosting, place: PlaceType::ImageDepot, copy: Mark::Sanitized, hasDumpDepot: TRUE);
     $tester = $this->runCommand(['command' => 'example'], new ExampleCommand('example', $this->createChange(), $facts));
 
     $this->assertSame(1, $tester->getStatusCode());

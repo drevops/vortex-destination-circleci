@@ -51,7 +51,7 @@ trait DecisionTableTrait {
       $enum = $type->getName();
 
       foreach ($enum::cases() as $case) {
-        $values[$name][(string) $case->value] = $case;
+        $values[$name][strtolower((string) $case->value)] = $case;
       }
     }
 

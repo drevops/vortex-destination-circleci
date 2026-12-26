@@ -7,7 +7,7 @@ namespace DrevOps\VortexTooling\Decision;
 /**
  * A kind of place that data comes from or goes to.
  */
-enum Place: string {
+enum PlaceType: string {
 
   // The project's Production environment.
   case Production = 'production';

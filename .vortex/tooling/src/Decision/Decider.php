@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Decision;
 
+use DrevOps\VortexTooling\Dataset;
+
 /**
  * Decides what a command may do.
  *
@@ -125,13 +127,13 @@ class Decider {
    *   The decision, or NULL if the data can be brought.
    */
   protected static function checkSource(Facts $facts, Mark $mark): ?Decision {
-    if (!$facts->place instanceof Place) {
+    if (!$facts->place instanceof PlaceType) {
       return Decision::refuse(Reason::NotConfigured);
     }
 
-    $is_image = $facts->place === Place::ImageDepot || $facts->place === Place::ImageOrigin;
+    $is_image = $facts->place === PlaceType::ImageDepot || $facts->place === PlaceType::ImageOrigin;
 
-    if ($is_image && $facts->dataset->isFiles()) {
+    if ($is_image && !$facts->dataset->isDatabase()) {
       return Decision::refuse(Reason::DatasetNotSupported);
     }
 
@@ -142,11 +144,11 @@ class Decider {
     }
 
     return match ($facts->place) {
-      Place::DumpDepot, Place::ImageDepot => self::checkCopy($facts, $mark),
-      Place::ImageOrigin => $mark === Mark::Sanitized ? Decision::refuse(Reason::ImageNotSanitized) : NULL,
+      PlaceType::DumpDepot, PlaceType::ImageDepot => self::checkCopy($facts, $mark),
+      PlaceType::ImageOrigin => $mark === Mark::Sanitized ? Decision::refuse(Reason::ImageNotSanitized) : NULL,
       // A database is sanitized in a spare database container.
-      Place::Origin => $mark === Mark::Sanitized && !$facts->dataset->isFiles() && !$facts->hasDocker ? Decision::refuse(Reason::SanitizeNeedsDocker) : NULL,
-      Place::Production, Place::Environment => NULL,
+      PlaceType::Origin => $mark === Mark::Sanitized && $facts->dataset->isDatabase() && !$facts->hasDocker ? Decision::refuse(Reason::SanitizeNeedsDocker) : NULL,
+      PlaceType::Production, PlaceType::Environment => NULL,
     };
   }
 
@@ -160,11 +162,11 @@ class Decider {
    *   The decision.
    */
   protected static function decidePull(Facts $facts): Decision {
-    if ($facts->dataset->isFiles()) {
+    if (!$facts->dataset->isDatabase()) {
       return self::decidePullFiles($facts);
     }
 
-    $is_usual_image = $facts->place === Place::ImageDepot && !$facts->isPlaceNamed && $facts->placeReach !== Reach::NotConfigured;
+    $is_usual_image = $facts->place === PlaceType::ImageDepot && !$facts->isPlaceNamed && $facts->placeReach !== Reach::NotConfigured;
 
     // The keys of the image depot do not matter here, because it is not read.
     if ($is_usual_image && $facts->location->isHosting()) {
@@ -177,7 +179,7 @@ class Decider {
       return $refusal;
     }
 
-    $is_environment = $facts->place === Place::Production || $facts->place === Place::Environment;
+    $is_environment = $facts->place === PlaceType::Production || $facts->place === PlaceType::Environment;
 
     if ($is_environment && $facts->hosting === Hosting::Acquia && $facts->location->isHosting()) {
       return Decision::refuse(Reason::UseProvision);
@@ -236,13 +238,13 @@ class Decider {
    *   The decision.
    */
   protected static function decidePush(Facts $facts): Decision {
-    $is_image = $facts->place === Place::ImageDepot;
+    $is_image = $facts->place === PlaceType::ImageDepot;
 
-    if ($facts->place !== Place::DumpDepot && !$is_image) {
+    if ($facts->place !== PlaceType::DumpDepot && !$is_image) {
       return Decision::refuse(Reason::NotADepot);
     }
 
-    if ($is_image && $facts->dataset->isFiles()) {
+    if ($is_image && !$facts->dataset->isDatabase()) {
       return Decision::refuse(Reason::DatasetNotSupported);
     }
 
@@ -253,11 +255,11 @@ class Decider {
     }
 
     // Files are sanitized while they are sent, unless a copy is named.
-    if ($facts->dataset->isFiles() && !$facts->isCopyNamed) {
+    if (!$facts->dataset->isDatabase() && !$facts->isCopyNamed) {
       return $facts->hasData ? Decision::run(Level::Confirm, $facts->mark) : Decision::refuse(Reason::NoData);
     }
 
-    if (!$facts->dataset->isFiles() && $facts->copy instanceof Mark && $is_image !== ($facts->form === Form::Image)) {
+    if ($facts->dataset->isDatabase() && $facts->copy instanceof Mark && $is_image !== ($facts->form === Form::Image)) {
       return Decision::refuse(Reason::WrongForm);
     }
 
@@ -278,7 +280,7 @@ class Decider {
       return Decision::refuse(Reason::NoData);
     }
 
-    if ($facts->dataset->isFiles() || $facts->form === Form::Dump) {
+    if (!$facts->dataset->isDatabase() || $facts->form === Form::Dump) {
       return Decision::run(Level::None, $facts->mark);
     }
 
@@ -311,11 +313,11 @@ class Decider {
    *   The decision.
    */
   protected static function decideImport(Facts $facts): Decision {
-    if ($facts->dataset->isFiles()) {
+    if (!$facts->dataset->isDatabase()) {
       return Decision::refuse(Reason::DatasetNotSupported);
     }
 
-    if ($facts->location === Location::Production && $facts->dataset->isSiteData() && $facts->mark === Mark::Sanitized) {
+    if ($facts->location === Location::Production && !$facts->dataset->getUnnumbered() instanceof Dataset && $facts->mark === Mark::Sanitized) {
       return Decision::refuse(Reason::NotOnProduction);
     }
 
@@ -346,11 +348,11 @@ class Decider {
    *   The decision.
    */
   protected static function decideProvision(Facts $facts): Decision {
-    if ($facts->dataset !== Dataset::Database) {
+    if ($facts->dataset !== Dataset::Db) {
       return Decision::refuse(Reason::DatasetNotSupported);
     }
 
-    if ($facts->place instanceof Place) {
+    if ($facts->place instanceof PlaceType) {
       return self::decideProvisionFrom($facts);
     }
 
@@ -463,7 +465,7 @@ class Decider {
    */
   protected static function decideSanitize(Facts $facts): Decision {
     return match (TRUE) {
-      !$facts->dataset->isSiteData() => Decision::refuse(Reason::DatasetNotSupported),
+      $facts->dataset->getUnnumbered() instanceof Dataset => Decision::refuse(Reason::DatasetNotSupported),
       $facts->location === Location::Production => Decision::refuse(Reason::NotOnProduction),
       !$facts->hasData => Decision::refuse(Reason::NoData),
       default => Decision::run(Level::Confirm, Mark::Sanitized),
@@ -480,13 +482,13 @@ class Decider {
    *   The decision.
    */
   protected static function decideDeploy(Facts $facts): Decision {
-    if (!$facts->place instanceof Place) {
+    if (!$facts->place instanceof PlaceType) {
       return Decision::run(Level::Confirm);
     }
 
     return match (TRUE) {
       $facts->hosting === Hosting::None => Decision::refuse(Reason::NotConfigured),
-      $facts->place !== Place::Production && $facts->place !== Place::Environment => Decision::refuse(Reason::NoSuchPlace),
+      $facts->place !== PlaceType::Production && $facts->place !== PlaceType::Environment => Decision::refuse(Reason::NoSuchPlace),
       $facts->hosting === Hosting::Lagoon => $facts->isOtherEnvironment ? Decision::refuse(Reason::OtherEnvironment) : Decision::run(Level::Confirm),
       default => self::checkReach($facts->placeReach) ?? Decision::run(Level::Confirm),
     };

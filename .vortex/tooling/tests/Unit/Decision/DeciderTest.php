@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Tests\Unit\Decision;
 
-use DrevOps\VortexTooling\Decision\Dataset;
+use DrevOps\VortexTooling\Dataset;
 use DrevOps\VortexTooling\Decision\Decider;
 use DrevOps\VortexTooling\Decision\Decision;
 use DrevOps\VortexTooling\Decision\Facts;
@@ -14,7 +14,7 @@ use DrevOps\VortexTooling\Decision\Mark;
 use DrevOps\VortexTooling\Decision\Operation;
 use DrevOps\VortexTooling\Decision\Outcome;
 use DrevOps\VortexTooling\Decision\Override;
-use DrevOps\VortexTooling\Decision\Place;
+use DrevOps\VortexTooling\Decision\PlaceType;
 use DrevOps\VortexTooling\Decision\Reach;
 use DrevOps\VortexTooling\Decision\Reason;
 use DrevOps\VortexTooling\Tests\Traits\DecisionTableTrait;
@@ -29,7 +29,6 @@ use PHPUnit\Framework\Attributes\Group;
 #[CoversClass(Decider::class)]
 #[CoversClass(Decision::class)]
 #[CoversClass(Facts::class)]
-#[CoversClass(Dataset::class)]
 #[CoversClass(Reason::class)]
 #[Group('cli')]
 class DeciderTest extends UnitTestCase {
@@ -122,16 +121,16 @@ class DeciderTest extends UnitTestCase {
     $run = static fn(?Mark $data = NULL, Level $level = Level::Confirm): Decision => Decision::run($level, $data);
 
     return [
-      'real data that nobody asked for' => [new Facts(Operation::Pull, place: Place::DumpDepot, copy: Mark::Raw), $run(Mark::Raw), 'Real data only comes when it is asked for.'],
-      '--raw gives sanitized data' => [new Facts(Operation::Pull, place: Place::DumpDepot, mark: Mark::Raw, isMarkNamed: TRUE), $run(Mark::Sanitized), '--raw never quietly gives sanitized data.'],
-      'Production without access' => [new Facts(Operation::Pull, place: Place::Production, placeReach: Reach::Denied), $run(Mark::Sanitized), 'Nothing comes from or goes to a place without access to it.'],
-      'depot without keys' => [new Facts(Operation::Push, place: Place::DumpDepot, placeReach: Reach::Denied), $run(Mark::Sanitized), 'Nothing comes from or goes to a place without access to it.'],
+      'real data that nobody asked for' => [new Facts(Operation::Pull, place: PlaceType::DumpDepot, copy: Mark::Raw), $run(Mark::Raw), 'Real data only comes when it is asked for.'],
+      '--raw gives sanitized data' => [new Facts(Operation::Pull, place: PlaceType::DumpDepot, mark: Mark::Raw, isMarkNamed: TRUE), $run(Mark::Sanitized), '--raw never quietly gives sanitized data.'],
+      'Production without access' => [new Facts(Operation::Pull, place: PlaceType::Production, placeReach: Reach::Denied), $run(Mark::Sanitized), 'Nothing comes from or goes to a place without access to it.'],
+      'depot without keys' => [new Facts(Operation::Push, place: PlaceType::DumpDepot, placeReach: Reach::Denied), $run(Mark::Sanitized), 'Nothing comes from or goes to a place without access to it.'],
       "Production's database" => [new Facts(Operation::Import, Location::Production, copy: Mark::Sanitized, hasData: TRUE), $run(Mark::Sanitized), "Production's data is only replaced by a person who types its name, or by the project's setting."],
-      "Production's files" => [new Facts(Operation::Pull, Location::Production, dataset: Dataset::Files, place: Place::DumpDepot, hasData: TRUE), $run(Mark::Sanitized), "Production's data is only replaced by a person who types its name, or by the project's setting."],
+      "Production's files" => [new Facts(Operation::Pull, Location::Production, dataset: Dataset::Files, place: PlaceType::DumpDepot, hasData: TRUE), $run(Mark::Sanitized), "Production's data is only replaced by a person who types its name, or by the project's setting."],
       'provision Production' => [new Facts(Operation::Provision, Location::Production, copy: Mark::Sanitized, hasData: TRUE), $run(Mark::Sanitized), "Production's data is only replaced by a person who types its name, or by the project's setting."],
       'deploy without asking' => [new Facts(Operation::Deploy), $run(level: Level::None), 'Nothing is deployed without asking.'],
       'correct into a deployment' => [new Facts(Operation::Deploy), Decision::correct(Reason::DumpInsteadOfImage, Mark::Sanitized), 'A command is only corrected into a form that is just as safe.'],
-      'correct into real data' => [new Facts(Operation::Pull, place: Place::ImageDepot, mark: Mark::Raw), Decision::correct(Reason::DumpInsteadOfImage, Mark::Raw), 'A command is only corrected into a form that is just as safe.'],
+      'correct into real data' => [new Facts(Operation::Pull, place: PlaceType::ImageDepot, mark: Mark::Raw), Decision::correct(Reason::DumpInsteadOfImage, Mark::Raw), 'A command is only corrected into a form that is just as safe.'],
       'correct into replacing a database' => [new Facts(Operation::Import, copy: Mark::Sanitized), Decision::correct(Reason::DumpInsteadOfImage, Mark::Sanitized), 'A command is only corrected into a form that is just as safe.'],
     ];
   }
@@ -187,25 +186,25 @@ class DeciderTest extends UnitTestCase {
 
     // An import loads a copy as it is, and Production's own site is never
     // sanitized, so both follow the copy.
-    $follows_copy = $operation === Operation::Import || ($operation === Operation::Provision && $facts->location === Location::Production && !$facts->place instanceof Place);
-    $is_asked = $facts->mark === Mark::Raw || ($operation === Operation::Provision && $facts->place instanceof Place && $facts->pullMark === Mark::Raw) || ($follows_copy && $facts->copy === Mark::Raw);
+    $follows_copy = $operation === Operation::Import || ($operation === Operation::Provision && $facts->location === Location::Production && !$facts->place instanceof PlaceType);
+    $is_asked = $facts->mark === Mark::Raw || ($operation === Operation::Provision && $facts->place instanceof PlaceType && $facts->pullMark === Mark::Raw) || ($follows_copy && $facts->copy === Mark::Raw);
 
     // The setting of 'provision' only skips sanitizing, but its option needs
     // real data.
     $is_raw_needed = $facts->mark === Mark::Raw && (in_array($operation, [Operation::Pull, Operation::Push, Operation::Export], TRUE) || ($operation === Operation::Provision && $facts->isMarkNamed));
 
     // The image depot is not read when the dump depot is used instead.
-    $is_place_used = $facts->place instanceof Place && $decision->outcome === Outcome::Run && in_array($operation, [Operation::Pull, Operation::Push, Operation::Provision], TRUE);
+    $is_place_used = $facts->place instanceof PlaceType && $decision->outcome === Outcome::Run && in_array($operation, [Operation::Pull, Operation::Push, Operation::Provision], TRUE);
 
     $is_replacing = match ($operation) {
       Operation::Import, Operation::Sanitize => TRUE,
-      Operation::Pull => $facts->dataset->isFiles(),
-      Operation::Provision => $facts->place instanceof Place || $decision->data instanceof Mark,
+      Operation::Pull => !$facts->dataset->isDatabase(),
+      Operation::Provision => $facts->place instanceof PlaceType || $decision->data instanceof Mark,
       default => FALSE,
     };
 
-    $is_production_replaced = $is_replacing && $facts->location === Location::Production && $facts->hasData && in_array($facts->dataset, [Dataset::Database, Dataset::Files], TRUE);
-    $is_allowed_by_project = $operation === Operation::Provision && !$facts->place instanceof Place && $facts->override === Override::On;
+    $is_production_replaced = $is_replacing && $facts->location === Location::Production && $facts->hasData && in_array($facts->dataset, [Dataset::Db, Dataset::Files], TRUE);
+    $is_allowed_by_project = $operation === Operation::Provision && !$facts->place instanceof PlaceType && $facts->override === Override::On;
 
     return match (TRUE) {
       $decision->outcome === Outcome::Correct && ($is_replacing || $decision->data === Mark::Raw || $operation === Operation::Deploy) => 'A command is only corrected into a form that is just as safe.',

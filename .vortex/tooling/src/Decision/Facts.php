@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Decision;
 
+use DrevOps\VortexTooling\Dataset;
+
 /**
  * Everything that the decision about a command depends on.
  *
@@ -21,11 +23,11 @@ readonly class Facts {
    *   Where the command does its work: the environment after '@', or here.
    * @param \DrevOps\VortexTooling\Decision\Reach|null $remote
    *   How the environment after '@' is reached, or NULL without one.
-   * @param \DrevOps\VortexTooling\Decision\Dataset $dataset
+   * @param \DrevOps\VortexTooling\Dataset $dataset
    *   The data that the command works on.
    * @param \DrevOps\VortexTooling\Decision\Hosting $hosting
    *   The project's hosting provider.
-   * @param \DrevOps\VortexTooling\Decision\Place|null $place
+   * @param \DrevOps\VortexTooling\Decision\PlaceType|null $place
    *   The place after '--from' or '--to', or the usual one. NULL when the
    *   command uses none.
    * @param \DrevOps\VortexTooling\Decision\Reach $placeReach
@@ -71,9 +73,9 @@ readonly class Facts {
     public Operation $operation,
     public Location $location = Location::Local,
     public ?Reach $remote = NULL,
-    public Dataset $dataset = Dataset::Database,
+    public Dataset $dataset = Dataset::Db,
     public Hosting $hosting = Hosting::None,
-    public ?Place $place = NULL,
+    public ?PlaceType $place = NULL,
     public Reach $placeReach = Reach::Available,
     public bool $isPlaceNamed = FALSE,
     public bool $isOtherEnvironment = FALSE,
@@ -102,7 +104,7 @@ readonly class Facts {
    *   TRUE if replacing the data needs the strictest approval.
    */
   public function isProtected(): bool {
-    return $this->location === Location::Production && $this->dataset->isSiteData() && $this->hasData;
+    return $this->location === Location::Production && !$this->dataset->getUnnumbered() instanceof Dataset && $this->hasData;
   }
 
   /**

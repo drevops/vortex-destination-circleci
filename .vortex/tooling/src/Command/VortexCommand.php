@@ -399,7 +399,7 @@ abstract class VortexCommand extends Command {
     }
 
     if ($facts->isReplacingProtected() || $decision->level === Level::Strict) {
-      $details['Changes'] = sprintf("REPLACES PRODUCTION'S %s", $facts->dataset->isFiles() ? 'FILES' : 'DATABASE');
+      $details['Changes'] = sprintf("REPLACES PRODUCTION'S %s", !$facts->dataset->isDatabase() ? 'FILES' : 'DATABASE');
     }
 
     return $details;
