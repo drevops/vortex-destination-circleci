@@ -1,0 +1,13 @@
+name: Testmode
+description: Alter existing site content and other configurations when running tests.
+type: module
+package: Development
+configure: testmode.admin_settings
+core_version_requirement: ^11.4 || ^12
+tags:
+  - developer
+
+# Information added by Drupal.org packaging script on 2026-12-21
+version: '2.9.0'
+project: 'testmode'
+datestamp: 1797827152

@@ -1,0 +1,11 @@
+name: 'Redirect module tests'
+type: module
+description: 'Support module for redirect testing.'
+package: Testing
+dependencies:
+  - drupal:redirect
+
+# Information added by Drupal.org packaging script on 2026-12-17
+version: '8.x-1.14'
+project: 'redirect'
+datestamp: 1797529987
