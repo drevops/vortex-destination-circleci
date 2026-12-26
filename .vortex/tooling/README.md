@@ -179,8 +179,10 @@ echo "The site is ready."
 A script runs from the project's root directory and can't ask questions. It
 gets every variable, with the values that the command uses, including the
 ones from the command line. A script that exits with an error stops the
-command. `--yes` approves only the command that you give it to, so a
-`vortex` command in a script needs its own approval.
+command. In `vortex notify`, a script that fails for 1 channel doesn't stop
+the other channels, and the command fails at the end. `--yes` approves only
+the command that you give it to, so a `vortex` command in a script needs its
+own approval.
 
 #### What a replaced step has to do
 

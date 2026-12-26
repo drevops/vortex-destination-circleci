@@ -514,14 +514,14 @@ class VortexCommandTest extends CommandTestCase {
       // @phpstan-ignore-next-line
       $this->step('break', 'Break it', fn(): never => throw new \RuntimeException('It <info>broke</info>.'), independent: TRUE);
       // @phpstan-ignore-next-line
-      $this->step('after', 'Go on', fn() => $this->output->writeln('went on'));
+      $this->step('continue', 'Go on', fn() => $this->output->writeln('went on'));
     });
 
     $tester = $this->runCommand(['command' => 'example'], $command);
 
     $this->assertSame(1, $tester->getStatusCode());
     $this->assertStringContainsString('[FAIL] break', $tester->getDisplay());
-    $this->assertStringContainsString('[ OK ] after', $tester->getDisplay());
+    $this->assertStringContainsString('[ OK ] continue', $tester->getDisplay());
     $this->assertStringContainsString('It <info>broke</info>.', $tester->getErrorOutput());
     $this->assertStringContainsString('Failed: break.', $tester->getErrorOutput());
   }

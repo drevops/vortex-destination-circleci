@@ -214,6 +214,43 @@ class NotifyCommandTest extends ChannelTestCase {
     ];
   }
 
+  public function testScriptReplacesChannel(): void {
+    self::envUnset('VORTEX_NOTIFY_WEBHOOK_URL');
+    $this->createDirectoryStructure('scripts/vortex/notify', ['notify-webhook.sh' => 'echo "script:$VORTEX_NOTIFY_CHANNELS,$VORTEX_NOTIFY_LABEL,$VORTEX_NOTIFY_WEBHOOK_URL,$VORTEX_NOTIFY_SHA"']);
+
+    $tester = $this->notify(['channel' => 'webhook', '--label' => 'option-label', '--webhook-url' => 'https://webhook.example.com/option']);
+
+    $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
+    $this->assertStringContainsString('script:webhook,option-label,https://webhook.example.com/option,abc123def456', $tester->getDisplay());
+    $this->assertSame([], $this->http->requests);
+  }
+
+  #[DataProvider('dataProviderFailedScriptDoesNotStopOthers')]
+  public function testFailedScriptDoesNotStopOthers(string $script, int $expected_requests): void {
+    $this->createDirectoryStructure('scripts/vortex/notify', [$script => 'exit 3', 'after.sh' => 'echo "after-everything"']);
+
+    for ($i = 0; $i < $expected_requests; $i++) {
+      $this->respond(200);
+    }
+
+    $tester = $this->notify();
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertCount($expected_requests, $this->http->requests);
+    $this->assertStringContainsString(sprintf('The script scripts/vortex/notify/%s failed with exit code 3.', $script), $tester->getErrorOutput());
+    $this->assertStringContainsString('Failed: notify-slack.', $tester->getErrorOutput());
+    $this->assertStringContainsString('[ OK ] notify-webhook', $tester->getDisplay());
+    $this->assertStringNotContainsString('after-everything', $tester->getDisplay());
+  }
+
+  public static function dataProviderFailedScriptDoesNotStopOthers(): array {
+    return [
+      'before the channel' => ['notify-slack.before.sh', 1],
+      'instead of the channel' => ['notify-slack.sh', 1],
+      'after the channel' => ['notify-slack.after.sh', 2],
+    ];
+  }
+
   public function testProjectFallback(): void {
     self::envUnset('VORTEX_NOTIFY_PROJECT');
     file_put_contents('.env', 'VORTEX_PROJECT=env-project');
