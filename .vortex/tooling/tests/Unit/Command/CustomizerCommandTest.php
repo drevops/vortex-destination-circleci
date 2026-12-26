@@ -47,12 +47,24 @@ PHP;
    */
   protected RecordingHttpClient $http;
 
+  /**
+   * Value of PATH before the test.
+   */
+  protected string $path;
+
   protected function setUp(): void {
     parent::setUp();
 
     // Long error messages stay on 1 line.
     self::envSet('COLUMNS', '1000');
     $this->http = new RecordingHttpClient();
+    $this->path = (string) getenv('PATH');
+  }
+
+  protected function tearDown(): void {
+    parent::tearDown();
+
+    putenv('PATH=' . $this->path);
   }
 
   #[DataProvider('dataProviderArguments')]
@@ -238,7 +250,7 @@ PHP;
       chmod($path, 0755);
     }
 
-    self::envSet('PATH', getcwd() . '/bin:' . getenv('PATH'));
+    putenv('PATH=' . getcwd() . '/bin:' . $this->path);
 
     if ($keys !== NULL) {
       $this->promptyInput($keys);
