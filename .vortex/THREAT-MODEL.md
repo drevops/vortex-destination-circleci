@@ -92,7 +92,8 @@ None stated by the owners.
   `vortex list environments` runs the project's
   `<WEBROOT>/sites/default/includes/settings.environment.php` on the machine
   that runs the command. P4 writes that file, and `WEBROOT` chooses its
-  directory.
+  directory. `VORTEX_HOSTING` and `VORTEX_HOSTING_ACQUIA_APP_NAME`, which the
+  committed `.env` can set, choose the hosting and the Acquia application.
   `Places::findSharedLocations()` finds a depot at the location of another
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
