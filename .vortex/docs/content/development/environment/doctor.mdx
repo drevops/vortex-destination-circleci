@@ -114,10 +114,9 @@ Ed25519 key.
 
 - `--minimal` or `VORTEX_CHECK_LOCAL_MINIMAL=1` - turns off the port,
   Pygmy, SSH, webserver, and bootstrap checks, even when you turn them on by
-  name.
-  The tools and containers checks still follow their own settings. This
-  suits environments without running Pygmy services or a routable local URL,
-  such as CI.
+  name. The tools and containers checks still follow their own settings.
+  This suits environments without running Pygmy services or a routable local
+  URL, such as CI.
 - `--preflight` or `VORTEX_CHECK_LOCAL_PREFLIGHT=1` - checks only what the
   containers need to start: the `amazeeio-network` and Pygmy's SSH agent
   container. To add another check, set its option or variable to `1`. When
