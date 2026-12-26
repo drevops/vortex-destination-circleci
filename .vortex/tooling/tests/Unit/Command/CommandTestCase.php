@@ -8,6 +8,7 @@ use DrevOps\VortexTooling\Application;
 use DrevOps\VortexTooling\Tests\Unit\UnitTestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\ApplicationTester;
+use Symfony\Component\Process\ExecutableFinder;
 
 /**
  * Base class for tests that run commands in a project directory.
@@ -25,7 +26,11 @@ abstract class CommandTestCase extends UnitTestCase {
     self::envUnsetPrefix('VORTEX_');
     self::envUnsetPrefix('AH_');
     self::envUnset('CI');
-    // Hides the Docker of the machine that runs the tests.
+    // Hides the Docker of the machine that runs the tests. The project's
+    // scripts need the other 2 programs.
+    mkdir(self::$tmp . '/bin');
+    symlink((string) (new ExecutableFinder())->find('bash'), self::$tmp . '/bin/bash');
+    symlink(PHP_BINARY, self::$tmp . '/bin/php');
     self::envSet('PATH', self::$tmp . '/bin');
 
     $this->originalDir = (string) getcwd();
@@ -80,7 +85,6 @@ abstract class CommandTestCase extends UnitTestCase {
     exit(proc_close(proc_open(array_slice($arguments, $service + 1), [1 => STDOUT, 2 => STDERR], $pipes, NULL, $environment)));
     PHP;
 
-    mkdir('bin');
     file_put_contents('bin/docker', sprintf($script, PHP_BINARY, var_export(json_encode($environment, JSON_THROW_ON_ERROR), TRUE)));
     chmod('bin/docker', 0755);
   }
