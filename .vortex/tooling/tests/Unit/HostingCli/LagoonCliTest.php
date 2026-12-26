@@ -59,22 +59,12 @@ class LagoonCliTest extends HostingCliTestCase {
     $this->assertNotContains('--ssh-key', $this->getCliCalls()[1]['arguments']);
   }
 
-  #[DataProvider('dataProviderKnownHosts')]
-  public function testKnownHosts(array $home, string $expected): void {
-    $this->createDirectoryStructure('home', $home);
+  public function testKnownHostsAreNotChanged(): void {
     $this->createFakeCli('bin/lagoon', []);
 
     $this->createCli()->run('whoami');
 
-    $this->assertStringEqualsFile('home/.ssh/known_hosts', $expected);
-  }
-
-  public static function dataProviderKnownHosts(): array {
-    return [
-      'no directory' => [[], ''],
-      'no file' => [['.ssh' => []], ''],
-      'existing file' => [['.ssh' => ['known_hosts' => 'example.com ssh-ed25519 AAAA']], 'example.com ssh-ed25519 AAAA'],
-    ];
+    $this->assertDirectoryDoesNotExist('home/.ssh', 'The CLI refuses an unknown host when there is no list of known hosts.');
   }
 
   public function testFailedLogin(): void {
@@ -227,8 +217,8 @@ class LagoonCliTest extends HostingCliTestCase {
   public static function dataProviderTaskTakesTooLong(): array {
     return [
       'whole intervals' => [30, 10, [10, 10, 10]],
-      'last interval is cut' => [25, 10, [10, 10, 10]],
-      'no time' => [0, 10, [10]],
+      'last interval is cut' => [25, 10, [10, 10, 5]],
+      'no time' => [0, 10, [1]],
       'no interval' => [2, 0, [1, 1]],
     ];
   }

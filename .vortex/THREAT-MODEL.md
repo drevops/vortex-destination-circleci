@@ -169,7 +169,9 @@ None stated by the owners.
     random name that its owner alone can read, and is removed with the object.
     A killed process leaves it behind. The person's own configuration is not
     used, and variables that would replace the Acquia key or its host are
-    unset. Enforced: `.vortex/tooling/src/TemporaryDirectory.php`
+    unset. `lagoon` trusts and saves the key of an SSH host that is not in
+    `~/.ssh/known_hosts`, and stops when that file does not exist. Nothing pins
+    the key. Enforced: `.vortex/tooling/src/TemporaryDirectory.php`
     `TemporaryDirectory`, `.vortex/tooling/src/HostingCli/LagoonCli.php`
     `LagoonCli::getGlobalArguments()`, and
     `.vortex/tooling/src/HostingCli/AcquiaCli.php`

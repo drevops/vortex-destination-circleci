@@ -153,14 +153,15 @@ class AcquiaCli extends HostingCli {
    *   The ID of the backup.
    */
   public function createBackup(string $environment_id, string $database, int $limit = self::BACKUP_LIMIT, int $interval = self::INTERVAL): string {
-    $existing = $this->findBackups($environment_id, $database);
+    $existing = array_keys($this->findBackups($environment_id, $database));
     $id = $this->startTask('api:environments:database-backup-create', $environment_id, $database);
 
     return $this->poll(sprintf('The backup of the database "%s"', $database), function () use ($environment_id, $database, $existing, $id): ?string {
-      $created = array_values(array_diff($this->findBackups($environment_id, $database), $existing));
+      $completed = array_keys(array_filter($this->findBackups($environment_id, $database)));
+      $created = array_values(array_diff($completed, $existing));
 
       if ($created !== []) {
-        return $created[0];
+        return (string) $created[0];
       }
 
       // The list has no failed backups. A finished task can come before its
@@ -172,26 +173,26 @@ class AcquiaCli extends HostingCli {
   }
 
   /**
-   * Finds the backups of a database that can be downloaded.
+   * Finds the backups of a database.
    *
    * @param string $environment_id
    *   The ID of the environment.
    * @param string $database
    *   Name of the database.
    *
-   * @return list<string>
-   *   The IDs.
+   * @return array<array-key, bool>
+   *   Whether each backup is complete, keyed by its ID.
    */
   protected function findBackups(string $environment_id, string $database): array {
-    $ids = [];
+    $backups = [];
 
     foreach ($this->list('api:environments:database-backup-list', $environment_id, $database) as $backup) {
-      if (is_scalar($backup['id'] ?? NULL) && ($backup['completed_at'] ?? '') !== '') {
-        $ids[] = (string) $backup['id'];
+      if (is_scalar($backup['id'] ?? NULL)) {
+        $backups[(string) $backup['id']] = ($backup['completed_at'] ?? '') !== '';
       }
     }
 
-    return $ids;
+    return $backups;
   }
 
   /**

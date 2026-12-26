@@ -123,7 +123,6 @@ class LagoonCli extends HostingCli {
   protected function logIn(): void {
     // The CLI stops when it is given an empty file.
     file_put_contents($this->getConfigurationFile(), "lagoons: {}\n");
-    $this->createKnownHosts((string) getenv('HOME'));
 
     $command = [
       'config',
@@ -169,30 +168,6 @@ class LagoonCli extends HostingCli {
    */
   protected function getConfigurationFile(): string {
     return $this->configuration?->path . '/lagoon.yml';
-  }
-
-  /**
-   * Creates the file with known SSH hosts when there is none.
-   *
-   * The CLI stops without the file, and has no option for another path.
-   *
-   * @param string $home
-   *   The home directory.
-   */
-  protected function createKnownHosts(string $home): void {
-    $directory = $home . '/.ssh';
-
-    if ($home === '' || file_exists($directory . '/known_hosts')) {
-      return;
-    }
-
-    if (!is_dir($directory)) {
-      @mkdir($directory, 0700);
-    }
-
-    if (@touch($directory . '/known_hosts')) {
-      chmod($directory . '/known_hosts', 0600);
-    }
   }
 
 }

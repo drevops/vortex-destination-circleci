@@ -255,7 +255,8 @@ abstract class HostingCli {
 
     try {
       do {
-        $this->sleep(max(1, $interval));
+        $remaining = (int) ceil($deadline - $this->getTime());
+        $this->sleep(max(1, min($interval, $remaining)));
         // CI stops a job that prints nothing for a long time.
         $this->output->write('.');
 

@@ -168,11 +168,11 @@ class AcquiaCliTest extends HostingCliTestCase {
     $existing = [['id' => 1, 'completed_at' => '2026-12-01T00:00:00+00:00'], ['completed_at' => '2026-12-01T00:00:00+00:00']];
     $this->createFakeCli(
       'bin/acli',
-      $existing,
+      [['id' => 3, 'completed_at' => NULL], ...$existing],
       self::STARTED,
-      [['id' => 2, 'completed_at' => NULL], ...$existing],
+      [['id' => 2, 'completed_at' => NULL], ['id' => 3, 'completed_at' => NULL], ...$existing],
       ['status' => 'in-progress'],
-      $existing,
+      [['id' => 3, 'completed_at' => '2026-12-27T00:00:00+00:00'], ...$existing],
       ['status' => 'completed'],
       [['id' => 2, 'completed_at' => '2026-12-27T00:00:00+00:00'], ...$existing],
     );
