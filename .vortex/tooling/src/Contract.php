@@ -19,12 +19,26 @@ class Contract {
    * @param array<string, string|\Closure> $given
    *   Environment variables of the step's scripts, keyed by name. A closure
    *   returns a value that is known only when the step runs.
+   * @param \Closure|null $replace
+   *   Receives a closure that runs the script that replaces the step, and has
+   *   to call it. NULL to run the script as it is.
    */
   public function __construct(
     public readonly string $ensures,
     protected \Closure $check,
     protected array $given = [],
+    protected ?\Closure $replace = NULL,
   ) {}
+
+  /**
+   * Runs the script that replaces the step.
+   *
+   * @param \Closure $run
+   *   Runs the script.
+   */
+  public function runReplacement(\Closure $run): void {
+    $this->replace instanceof \Closure ? ($this->replace)($run) : $run();
+  }
 
   /**
    * Checks what must be true after the step.

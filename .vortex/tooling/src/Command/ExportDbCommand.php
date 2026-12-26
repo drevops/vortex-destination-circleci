@@ -73,6 +73,11 @@ class ExportDbCommand extends VortexCommand {
   protected string $path;
 
   /**
+   * The path that the scripts of the export get.
+   */
+  protected string $scriptPath;
+
+  /**
    * {@inheritdoc}
    */
   protected function configure(): void {
@@ -240,18 +245,17 @@ class ExportDbCommand extends VortexCommand {
   protected function handle(): void {
     $copy = new Copy(Dataset::Db, EnvironmentName::detect($this->variables->all())->name, $this->sanitize, new \DateTimeImmutable(), 'sql');
     $this->path = $this->resolve($this->target ?? (string) $copy);
+    $this->scriptPath = $this->path;
 
     $contract = new Contract(
       $this->path . ' is complete, and a copy has the time in its name as its file date',
       fn(): bool => $this->isExported($copy),
-      [
-        'VORTEX_STEP_FILE' => $this->path,
-        'VORTEX_STEP_FILE_TIME' => (Copy::parse(basename($this->path)) ?? $copy)->time->format('YmdHi.s'),
-      ],
+      ['VORTEX_STEP_FILE' => fn(): string => $this->scriptPath],
+      fn(\Closure $run) => $this->save(fn(string $path) => $this->runForPath($run, $path)),
     );
 
     $description = sprintf('Export the %s database to %s', $this->sanitize ? 'sanitized' : 'raw', $this->path);
-    $this->step('export-db', $description, fn() => CopyWriter::saveExport($this->path, $this->export(...)), changes: 'the copies on this machine', contract: $contract);
+    $this->step('export-db', $description, fn() => $this->save($this->export(...)), changes: 'the copies on this machine', contract: $contract);
 
     $days = $this->keepDays;
 
@@ -274,6 +278,42 @@ class ExportDbCommand extends VortexCommand {
       OutputFormatter::escape('Copy: ' . $this->path),
       OutputFormatter::escape('To restore it: vendor/bin/vortex import db dump ' . $argument),
     ]);
+  }
+
+  /**
+   * Saves the copy, and leaves nothing behind when it is not complete.
+   *
+   * @param \Closure $write
+   *   Writes the dump to the path that it receives.
+   */
+  protected function save(\Closure $write): void {
+    CopyWriter::saveExport($this->path, function (string $path) use ($write): void {
+      // Real data is only for its owner, from the first byte.
+      if (!$this->sanitize && (!@touch($path) || !chmod($path, 0600))) {
+        throw new \RuntimeException(sprintf('Unable to write to %s.', dirname($path)));
+      }
+
+      $write($path);
+    });
+  }
+
+  /**
+   * Runs the script that replaces the export with a temporary path to write to.
+   *
+   * @param \Closure $run
+   *   Runs the script.
+   * @param string $path
+   *   The temporary path.
+   */
+  protected function runForPath(\Closure $run, string $path): void {
+    $this->scriptPath = $path;
+
+    try {
+      $run();
+    }
+    finally {
+      $this->scriptPath = $this->path;
+    }
   }
 
   /**

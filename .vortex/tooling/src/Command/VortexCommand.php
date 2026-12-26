@@ -709,7 +709,8 @@ abstract class VortexCommand extends Command {
     }
 
     $this->output->writeln(OutputFormatter::escape('Replaced by ' . $script));
-    $this->runScript($script, $step);
+    $run = fn() => $this->runScript($script, $step);
+    $step->contract instanceof Contract ? $step->contract->runReplacement($run) : $run();
 
     try {
       $step->contract?->verify();

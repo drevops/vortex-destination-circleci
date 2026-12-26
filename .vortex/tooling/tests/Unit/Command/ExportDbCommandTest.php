@@ -298,19 +298,52 @@ class ExportDbCommandTest extends CommandTestCase {
     $this->assertSame($expected_code, $tester->getStatusCode(), $output);
     $this->assertStringContainsString($expected, $output);
     $this->assertSame([], $this->readLog('sanitizer.log'));
+    $this->assertCount($expected_code === 0 && $input === [] ? 1 : 0, $this->findFiles());
   }
 
   public static function dataProviderScriptReplacesExport(): array {
     $write = 'file_put_contents($file, "-- Dump completed on: 2026-12-25\n"); ';
-    $date = 'touch($file, DateTimeImmutable::createFromFormat("YmdHi.s", getenv("VORTEX_STEP_FILE_TIME"), new DateTimeZone("UTC"))->getTimestamp());';
 
     return [
-      'saves the copy' => [$write . $date, [], 0, 'To restore it: vendor/bin/vortex import db dump db.local.sanitized.'],
-      'saves the copy without its date' => [$write . 'touch($file, 1);', [], 1, 'broke its contract'],
-      'saves another file without a date' => [$write, ['form' => './before.sql'], 0, 'To restore it: vendor/bin/vortex import db dump ./before.sql'],
-      'saves a part of the copy' => ['file_put_contents($file, "CREATE"); ' . $date, [], 1, 'broke its contract'],
-      'saves nothing' => ['', [], 1, 'broke its contract'],
+      'saves the copy' => [$write, [], 0, 'To restore it: vendor/bin/vortex import db dump db.local.sanitized.'],
+      'saves the copy with another date' => [$write . 'touch($file, 1);', [], 0, 'To restore it: '],
+      'saves another file' => [$write, ['form' => './before.sql'], 0, 'To restore it: vendor/bin/vortex import db dump ./before.sql'],
+      'saves a part of the copy' => ['file_put_contents($file, "CREATE");', [], 1, 'is not complete'],
+      'saves nothing' => ['', [], 1, 'does not exist'],
+      'fails after a part of the copy' => ['file_put_contents($file, "CREATE"); exit(4);', [], 1, 'failed with exit code 4'],
+      'saves nothing instead of real data' => ['', ['--raw' => TRUE], 1, 'is empty'],
     ];
+  }
+
+  public function testFailedScriptKeepsExistingFile(): void {
+    file_put_contents('before.sql', 'earlier backup');
+    $this->createDirectoryStructure('scripts/vortex/export-db', ['export-db.php' => '<?php file_put_contents((string) getenv("VORTEX_STEP_FILE"), "part"); exit(1);']);
+
+    $tester = $this->export(['form' => './before.sql', '--raw' => TRUE]);
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertStringEqualsFile('before.sql', 'earlier backup');
+    $this->assertSame([], glob('.before.sql.*'));
+  }
+
+  public function testScriptAfterExportGetsSavedFile(): void {
+    $this->createDirectoryStructure('scripts/vortex/export-db', ['export-db.after.php' => '<?php copy((string) getenv("VORTEX_STEP_FILE"), "second.sql");']);
+
+    $this->assertSame(0, $this->export()->getStatusCode());
+    $this->assertStringEqualsFile('second.sql', self::SANITIZED);
+  }
+
+  public function testRawCopyIsPrivate(): void {
+    $umask = umask(0022);
+
+    try {
+      $this->assertSame(0, $this->export(['form' => './raw.sql', '--raw' => TRUE])->getStatusCode());
+    }
+    finally {
+      umask($umask);
+    }
+
+    $this->assertSame(0600, fileperms('raw.sql') & 0777);
   }
 
   public function testDryRun(): void {
