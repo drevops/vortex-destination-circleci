@@ -89,6 +89,22 @@ class ToolingBootstrapTest extends FunctionalTestCase {
   }
 
   #[Group('p1')]
+  public function testUnlockedVersionsFollowDependencyPolicy(): void {
+    $composer = json_decode((string) file_get_contents('composer.json'), TRUE);
+    if (!is_array($composer)) {
+      throw new \RuntimeException('Unable to read the project composer.json.');
+    }
+
+    // A cooldown longer than the age of any library withholds all of them.
+    $composer['config'] = ['policy' => ['cooldown' => ['period' => '36500 days']]];
+    File::dump('composer.json', json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+
+    $this->cmdFail('./scripts/vortex-tooling.sh', '* cooldown', env: ['SHELL_VERBOSITY' => FALSE], tio: 300, ito: 300);
+    $this->assertDirectoryDoesNotExist('vendor/symfony');
+    $this->assertDirectoryDoesNotExist('vendor-temp');
+  }
+
+  #[Group('p1')]
   public function testVendorManagedByComposer(): void {
     File::dump('vendor/composer/installed.json', '{"packages": []}');
     File::dump('vendor/autoload.php', "<?php // Project autoloader.\n");
