@@ -35,13 +35,13 @@ class ShowStepsCommand extends VortexCommand {
    * {@inheritdoc}
    */
   protected function handle(): void {
-    $this->step('print-steps', 'Print the steps', $this->printSteps(...));
+    $this->step('print-steps', 'Print the steps', $this->printCommand(...));
   }
 
   /**
    * Prints the steps of the command that was asked for.
    */
-  protected function printSteps(): void {
+  protected function printCommand(): void {
     $words = $this->input->getArgument('name');
     $name = implode(' ', array_filter(is_array($words) ? $words : [], is_string(...)));
     $command = $this->getApplication()?->find($name);

@@ -225,7 +225,7 @@ class StepScriptsTest extends CommandTestCase {
 
   public static function dataProviderScriptsDoNotRunWithoutApproval(): array {
     return [
-      'refused by the approval' => [new Facts(Operation::Import, Location::Production, copy: Mark::Raw, isCopyNamed: TRUE, mark: Mark::Raw, isMarkNamed: TRUE, hasData: TRUE, environment: 'prod'), ['--yes' => TRUE], 1],
+      'refused by the approval' => [new Facts(Operation::Import, Location::Production, mark: Mark::Raw, isMarkNamed: TRUE, copy: Mark::Raw, isCopyNamed: TRUE, hasData: TRUE, environment: 'prod'), ['--yes' => TRUE], 1],
       'dry run' => [new Facts(Operation::Write), ['--dry-run' => TRUE], 0],
     ];
   }
@@ -281,6 +281,24 @@ Scripts that match no step
 
 TEXT, $tester->getDisplay());
     $this->assertSame([], $this->readLog(), 'No step and no script runs.');
+  }
+
+  public function testShowStepsWithOwnScript(): void {
+    $this->writeLogScripts(['before.sh'], 'scripts/vortex/show-steps');
+
+    $tester = $this->runCommand(['command' => 'show steps', 'name' => ['show', 'steps']]);
+
+    $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
+    $this->assertStringContainsString("show steps [changed]\n  before it scripts/vortex/show-steps/before.sh\nprint-steps: Print the steps\n", $tester->getDisplay());
+    $this->assertSame(['before.sh'], $this->readLog());
+  }
+
+  public function testShowStepsDryRun(): void {
+    $tester = $this->runCommand(['command' => 'show steps', 'name' => ['show', 'variables'], '--dry-run' => TRUE]);
+
+    $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
+    $this->assertMatchesRegularExpression('/print-steps\s+Print the steps/', $tester->getDisplay());
+    $this->assertStringNotContainsString('print-variables', $tester->getDisplay());
   }
 
   #[DataProvider('dataProviderShowStepsOfOtherCommands')]

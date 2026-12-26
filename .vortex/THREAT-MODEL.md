@@ -126,7 +126,8 @@ None stated by the owners.
     redirects are not followed. Enforced: `.vortex/tooling/src/HttpClient.php`
     `HttpClient::request()`.
   - I22 The project's scripts run only after the decision and the approval, and
-    never get the approval of `--yes`. Enforced:
+    never get the approval of `--yes`. `VORTEX_YES` from the shell,
+    `.env.local`, CI or hosting still reaches them. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::execute()`
     and `VortexCommand::runScript()`.
 - sinks: Drush commands, the project's scripts, which run with Bash or PHP and
