@@ -24,15 +24,26 @@ Updating **Vortex** gives existing projects the following:
 - Updated dependencies and tooling
 - Deployment improvements
 
-`ahoy update-vortex` downloads the **Vortex** customizer and runs its
-`update` command against your project without prompts. The customizer reads
-the answers it needs from your project, such as the names, services, and
-hosting provider, and reapplies them to the release it downloads. It
-installs that release only after it checks the template against the
-immutable GitHub release, as [Customizer > Template
-verification](./customizer#template-verification) describes. Until the `2.x`
-line has a release, run `ahoy update-vortex --allow-unverified-template` to
-update from the `2.x` branch.
+`ahoy upgrade-vortex` runs `vortex upgrade`, which downloads the **Vortex**
+customizer and runs its `update` command against your project. The
+customizer reads the answers it needs from your project, such as the names,
+services, and hosting provider. It shows them, asks before it writes, and
+reapplies them to the release it downloads.
+
+Both downloads are checked before they're used:
+
+- The customizer runs only when its SHA-256 matches the one published with
+  the latest GitHub release.
+- The template is installed only when it matches the immutable GitHub
+  release, as [Customizer > Template
+  verification](./customizer#template-verification) describes.
+
+The `2.x` line has no release to check against yet. Until it has one, update
+from the `2.x` branch with both checks turned off:
+
+```shell title="Update from the 2.x branch"
+ahoy upgrade-vortex --allow-unverified-customizer --allow-unverified-template
+```
 
 To tell your changes apart from the template's, the customizer also
 downloads the release your project runs and renders it with your project's
@@ -50,7 +61,7 @@ After the update, review the changes and commit them to your project.
 
 :::note Staying on your major version
 
-`ahoy update-vortex` updates your project within its current major version.
+`ahoy upgrade-vortex` updates your project within its current major version.
 It downloads the customizer from its major's own path, `/v2/install` on the
 `2.x` line. A `2.x` project therefore receives the latest `2.x` release and
 never moves to another major on its own.
@@ -68,10 +79,11 @@ migration from `1.x` to `2.x`.
 Check the following before you run the update:
 
 - Ahoy, `php`, `git`, `tar`, and `composer` are available on your machine.
-  The update runs outside the containers. Its script stops with
-  `Command 'php' is not available.` when PHP is missing, and the customizer
-  stops with a `Missing required command` error when `git`, `tar`, or
-  `composer` is missing.
+  The update runs outside the containers. The customizer stops with a
+  `Missing required command` error when `git`, `tar`, or `composer` is
+  missing.
+- The project's Composer packages are installed on your machine, because
+  `vortex upgrade` is one of them.
 - The project's containers are running, started with `ahoy up`, because
   step 7 runs Composer inside the `cli` container. On your machine, the
   stack needs Docker and a running Pygmy.
@@ -103,29 +115,31 @@ deployment like any other change:
 2. Run the update command:
 
    ```shell title="Update to the latest version"
-   ahoy update-vortex
+   ahoy upgrade-vortex
    ```
 
-   The customizer opens with a box titled
-   **Welcome to the Vortex customizer non-interactive update**. It then
-   prints its progress and ends with
-   `Finished running the Vortex customizer.` If the title ends in
-   **install** instead, the customizer didn't find the **Vortex** badge.
+   The customizer opens with a box whose title ends in **update**. If the
+   title ends in **install** instead, the customizer didn't find the
+   **Vortex** badge. Review the answers, change any of them, and submit the
+   form. Then press <kbd>Y</kbd> to write the files.
 
-   To pin a specific release or commit instead, pass the repository URL with
-   the reference after `#`:
+   The run ends with a **Finished updating Vortex** box. The box counts the
+   files per status and names the report described in step 3. When the
+   update replaced any of your changes, the box also names
+   `.logs/vortex-update.md`.
+
+   To update to a specific version, pass it with `--to`. To use a fork or a
+   commit, pass the repository with the reference after `#`:
 
    ```shell title="Update to a specific version"
-   ahoy update-vortex https://github.com/drevops/vortex.git#2.0.0
+   ahoy upgrade-vortex --to=2.0.0
 
-   ahoy update-vortex https://github.com/drevops/vortex.git#abcd123
+   ahoy upgrade-vortex --uri=https://github.com/YOUR_ORG/vortex.git#COMMIT
    ```
 
-   To review or change the answers the update reapplies, run
-   `ahoy update-vortex --interactive`. An interactive run ends with a
-   **Finished updating Vortex** box. The box counts the files per status and
-   names the report described in step 3. When the update replaced any of
-   your changes, the box also names `.logs/vortex-update.md`.
+   Optional: add `--dry-run` to see the answers and change nothing. Without
+   a terminal, as in CI, the update asks nothing and reapplies the answers
+   it finds. Pass `--prompts` to give answers up front.
 
 3. Review the changes the update made:
 
@@ -235,8 +249,8 @@ override, recipe, install step, and tests stay out too.
 
 To adopt a module that a release adds:
 
-1. Run the update with `ahoy update-vortex --interactive`, and select the
-   module at the **Modules** question.
+1. Run the update with `ahoy upgrade-vortex`, and select the module at the
+   **Modules** question.
 2. Reconcile `composer.json` and run `ahoy composer update`, as in steps 6
    and 7 of the [update process](#update-process). When the update adds an
    entry to `extra.patches`, run `ahoy composer patches-relock` and

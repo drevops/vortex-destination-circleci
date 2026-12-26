@@ -125,4 +125,14 @@ final class Config {
     return (bool) $this->get(self::IS_VORTEX_PROJECT, FALSE);
   }
 
+  /**
+   * Check whether the run changes an installed project where it is.
+   *
+   * @return bool
+   *   TRUE when the processed files are the project itself, not a download.
+   */
+  public function isInPlaceUpdate(): bool {
+    return $this->isVortexProject() && $this->get(self::TMP) === $this->getDst();
+  }
+
 }

@@ -33,6 +33,14 @@ class Internal extends AbstractHandler {
 
     $this->processDemoMode($this->responses, $t);
 
+    // An installed project has none of the template's maintenance files. Files
+    // with the same names, such as a license, belong to the project.
+    if ($this->config->isInPlaceUpdate()) {
+      File::runDirectoryTasks($t);
+
+      return;
+    }
+
     // Replace version placeholders.
     File::replaceContentAsync([
       'VORTEX_VERSION_URLENCODED' => str_replace('-', '--', $version),
@@ -88,10 +96,6 @@ class Internal extends AbstractHandler {
 
       return $content;
     });
-
-    if (file_exists($t . DIRECTORY_SEPARATOR . 'README.dist.md')) {
-      rename($t . DIRECTORY_SEPARATOR . 'README.dist.md', $t . DIRECTORY_SEPARATOR . 'README.md');
-    }
 
     // Remove Vortex internal files.
     File::remove($t . DIRECTORY_SEPARATOR . '.vortex');
@@ -153,6 +157,12 @@ class Internal extends AbstractHandler {
 
     // Execute all queued batch tasks from all handlers.
     File::runDirectoryTasks($this->config->get(Config::TMP));
+
+    // The badge in 'README.md' marks an installed project, so the file is
+    // put in place only after everything else is processed.
+    if (file_exists($t . DIRECTORY_SEPARATOR . 'README.dist.md')) {
+      rename($t . DIRECTORY_SEPARATOR . 'README.dist.md', $t . DIRECTORY_SEPARATOR . 'README.md');
+    }
   }
 
   protected function processDemoMode(array $responses, string $dir): void {

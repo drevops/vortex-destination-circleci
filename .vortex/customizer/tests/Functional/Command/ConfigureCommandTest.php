@@ -8,12 +8,16 @@ use DrevOps\VortexCustomizer\Command\ConfigureCommand;
 use DrevOps\VortexCustomizer\Command\InstallCommand;
 use DrevOps\VortexCustomizer\Prompts\Handlers\AiCodeInstructions;
 use DrevOps\VortexCustomizer\Prompts\Handlers\Name;
+use DrevOps\VortexCustomizer\Prompts\Handlers\Webroot;
 use DrevOps\VortexCustomizer\Tests\Functional\FunctionalTestCase;
 use DrevOps\VortexCustomizer\Utils\Config;
 use DrevOps\VortexCustomizer\Utils\Env;
 use DrevOps\VortexCustomizer\Utils\File;
+use DrevOps\VortexCustomizer\Utils\Project;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Process\Process;
 
 /**
  * Functional tests for ConfigureCommand.
@@ -37,15 +41,15 @@ class ConfigureCommandTest extends FunctionalTestCase {
   }
 
   /**
-   * Answers reach the project on both scripted routes when --apply is given.
+   * Approved answers reach the project on both scripted routes.
    */
-  #[DataProvider('dataProviderApplyWritesToTheProject')]
-  public function testApplyWritesToTheProject(bool $no_interaction): void {
+  #[DataProvider('dataProviderApprovedAnswersAreWritten')]
+  public function testApprovedAnswersAreWritten(bool $no_interaction): void {
     $this->installProject();
     $this->assertFileExists(self::$sut . '/AGENTS.md');
 
     $this->runConfigure($this->configureOptions($no_interaction, [
-      '--' . ConfigureCommand::OPTION_APPLY => TRUE,
+      '--' . ConfigureCommand::OPTION_YES => TRUE,
     ]));
 
     $this->assertFileDoesNotExist(self::$sut . '/AGENTS.md', 'Turning the answer off should remove the file it controls');
@@ -53,38 +57,38 @@ class ConfigureCommandTest extends FunctionalTestCase {
   }
 
   /**
-   * Data provider for testApplyWritesToTheProject().
+   * Data provider for testApprovedAnswersAreWritten().
    *
    * @return \Iterator<string, array{bool}>
    *   Test data.
    */
-  public static function dataProviderApplyWritesToTheProject(): \Iterator {
+  public static function dataProviderApprovedAnswersAreWritten(): \Iterator {
     yield 'flag' => [TRUE];
     yield 'answers up front' => [FALSE];
   }
 
   /**
-   * Without --apply nothing is written on either scripted route.
+   * A dry run writes nothing on either scripted route.
    */
-  #[DataProvider('dataProviderWithoutApplyNothingChanges')]
-  public function testWithoutApplyNothingChanges(bool $no_interaction): void {
+  #[DataProvider('dataProviderDryRunChangesNothing')]
+  public function testDryRunChangesNothing(bool $no_interaction): void {
     $this->installProject();
 
     $before = $this->snapshotOf(self::$sut);
 
-    $this->runConfigure($this->configureOptions($no_interaction));
+    $this->runConfigure($this->configureOptions($no_interaction, ['--' . ConfigureCommand::OPTION_DRY_RUN => TRUE]));
 
-    $this->assertSame($before, $this->snapshotOf(self::$sut), 'No file should change without --apply');
+    $this->assertSame($before, $this->snapshotOf(self::$sut), 'No file should change in a dry run');
     $this->assertFileExists(self::$sut . '/AGENTS.md');
   }
 
   /**
-   * Data provider for testWithoutApplyNothingChanges().
+   * Data provider for testDryRunChangesNothing().
    *
    * @return \Iterator<string, array{bool}>
    *   Test data.
    */
-  public static function dataProviderWithoutApplyNothingChanges(): \Iterator {
+  public static function dataProviderDryRunChangesNothing(): \Iterator {
     yield 'flag' => [TRUE];
     yield 'answers up front' => [FALSE];
   }
@@ -98,6 +102,7 @@ class ConfigureCommandTest extends FunctionalTestCase {
     $output = $this->runConfigure([
       '--' . ConfigureCommand::OPTION_DESTINATION => self::$sut,
       '--' . ConfigureCommand::OPTION_NO_INTERACTION => TRUE,
+      '--' . ConfigureCommand::OPTION_DRY_RUN => TRUE,
     ]);
 
     $this->assertJson(trim($output), 'A scripted run should emit only the answers as JSON');
@@ -119,13 +124,11 @@ class ConfigureCommandTest extends FunctionalTestCase {
       '--' . ConfigureCommand::OPTION_PROMPTS => (string) json_encode([Name::id() => 'Star Wars']),
     ];
 
-    if ($apply) {
-      $options['--' . ConfigureCommand::OPTION_APPLY] = TRUE;
-    }
+    $options['--' . ($apply ? ConfigureCommand::OPTION_YES : ConfigureCommand::OPTION_DRY_RUN)] = TRUE;
 
     $output = $this->runConfigure($options);
 
-    $this->assertStringNotContainsString('Apply the answers to the project?', $output, 'A run answered up front should not stop to confirm');
+    $this->assertStringNotContainsString('Write the answers to the project?', $output, 'A run answered up front should not stop to confirm');
 
     if ($apply) {
       return;
@@ -151,12 +154,12 @@ class ConfigureCommandTest extends FunctionalTestCase {
   public function testInteractiveRunReportsSummary(): void {
     $this->installProject();
 
-    $this->runConfigure(['--' . ConfigureCommand::OPTION_DESTINATION => self::$sut]);
+    $this->runConfigure(['--' . ConfigureCommand::OPTION_DESTINATION => self::$sut, '--' . ConfigureCommand::OPTION_DRY_RUN => TRUE]);
 
     $this->assertApplicationAnyOutputContainsOrNot([
       '* Configuration summary',
       '* Finished collecting answers',
-      '* Re-run with --apply',
+      '* Run again without --dry-run',
     ]);
   }
 
@@ -169,6 +172,7 @@ class ConfigureCommandTest extends FunctionalTestCase {
     $output = $this->runConfigure([
       '--' . ConfigureCommand::OPTION_DESTINATION => self::$sut,
       '--' . ConfigureCommand::OPTION_NO_INTERACTION => TRUE,
+      '--' . ConfigureCommand::OPTION_DRY_RUN => TRUE,
     ]);
 
     $answers = json_decode(trim($output), TRUE);
@@ -190,6 +194,7 @@ class ConfigureCommandTest extends FunctionalTestCase {
       $output = $this->runConfigure([
         '--' . ConfigureCommand::OPTION_DESTINATION => '.',
         '--' . ConfigureCommand::OPTION_NO_INTERACTION => TRUE,
+        '--' . ConfigureCommand::OPTION_DRY_RUN => TRUE,
       ]);
     }
     finally {
@@ -204,16 +209,127 @@ class ConfigureCommandTest extends FunctionalTestCase {
   /**
    * Applying to a directory that is not a Vortex project is refused.
    */
-  public function testApplyRefusesNonVortexProject(): void {
+  public function testConfigureRefusesOtherProjects(): void {
     $this->runConfigure([
       '--' . ConfigureCommand::OPTION_DESTINATION => self::$sut,
       '--' . ConfigureCommand::OPTION_NO_INTERACTION => TRUE,
-      '--' . ConfigureCommand::OPTION_APPLY => TRUE,
+      '--' . ConfigureCommand::OPTION_YES => TRUE,
     ], TRUE);
 
     $this->assertApplicationAnyOutputContainsOrNot([
-      '* is not a Vortex project, so there is nothing to reconfigure',
+      '* is not a Vortex project, so there is nothing to configure',
     ]);
+  }
+
+  /**
+   * A run that nobody can approve stops before it writes.
+   */
+  public function testScriptedRunNeedsApproval(): void {
+    $this->installProject();
+    $before = $this->snapshotOf(self::$sut);
+
+    $this->runConfigure($this->configureOptions(TRUE), TRUE);
+
+    $this->assertApplicationAnyOutputContainsOrNot(['* Use --yes to write the answers, or --dry-run to read them.']);
+    $this->assertSame($before, $this->snapshotOf(self::$sut));
+  }
+
+  /**
+   * A cancelled run writes nothing and has its own exit code.
+   */
+  public function testCancelledRunWritesNothing(): void {
+    $this->installProject();
+    $before = $this->snapshotOf(self::$sut);
+
+    $command = new class() extends ConfigureCommand {
+
+      protected function isWriteApproved(InputInterface $input, string $dir, bool $interactive): bool {
+        return FALSE;
+      }
+
+    };
+    static::applicationInitFromCommand($command);
+    $this->applicationRun(['--' . ConfigureCommand::OPTION_DESTINATION => self::$sut, '--' . ConfigureCommand::OPTION_NO_INTERACTION => TRUE, '--' . ConfigureCommand::OPTION_YES => TRUE], [], TRUE);
+
+    $this->assertSame(ConfigureCommand::EXIT_CANCELLED, $this->applicationGetTester()->getStatusCode());
+    $this->assertSame($before, $this->snapshotOf(self::$sut));
+  }
+
+  /**
+   * A copy of the template becomes a project without a download.
+   */
+  #[DataProvider('dataProviderTemplateBecomesProject')]
+  public function testTemplateBecomesProject(string $webroot): void {
+    $this->copyTemplate();
+    File::dump(self::$sut . '/vendor/composer/installed.json', (string) json_encode(['packages' => [['name' => 'drupal/core', 'install-path' => '../../web/core']]]));
+    File::dump(self::$sut . '/web/core/README.txt', "your_site\n");
+
+    $this->runConfigure([
+      '--' . ConfigureCommand::OPTION_DESTINATION => self::$sut,
+      '--' . ConfigureCommand::OPTION_YES => TRUE,
+      '--' . ConfigureCommand::OPTION_PROMPTS => (string) json_encode([Name::id() => 'Death Star', Webroot::id() => $webroot]),
+    ]);
+
+    $this->assertDirectoryDoesNotExist(self::$sut . '/.vortex');
+    $this->assertFileDoesNotExist(self::$sut . '/README.dist.md');
+    $this->assertStringContainsString('Death Star', (string) file_get_contents(self::$sut . '/README.md'));
+    $this->assertTrue(Project::isVortex(self::$sut));
+    $this->assertSame("your_site\n", file_get_contents(self::$sut . '/' . $webroot . '/core/README.txt'), 'Installed packages should not change');
+    $this->assertDirectoryNotContainsString(self::$sut, '#;<', ['vendor', $webroot . '/core']);
+    $this->assertDirectoryNotContainsString(self::$sut, 'your_site', ['vendor', $webroot . '/core']);
+  }
+
+  /**
+   * Data provider for testTemplateBecomesProject().
+   *
+   * @return \Iterator<string, array{string}>
+   *   Test data.
+   */
+  public static function dataProviderTemplateBecomesProject(): \Iterator {
+    yield 'shipped web root' => ['web'];
+    yield 'renamed web root' => ['docroot'];
+  }
+
+  /**
+   * An existing project keeps its own files when an answer changes.
+   */
+  #[DataProvider('dataProviderExistingProjectKeepsItsFiles')]
+  public function testExistingProjectKeepsItsFiles(string $webroot): void {
+    $this->installProject([InstallCommand::OPTION_PROMPTS => (string) json_encode([Webroot::id() => $webroot])]);
+
+    $custom = [
+      'LICENSE' => 'Proprietary',
+      'SECURITY.md' => 'Contact the owner',
+      'CONTRIBUTING.md' => 'Ask first',
+      'CLAUDE.local.md' => "#; a comment\n\n\n\ntrailing  \n",
+      'scripts/custom.sh' => "echo web/index.php\n",
+      $webroot . '/themes/custom/own_theme/own_theme.info.yml' => "name: Own\n",
+    ];
+
+    foreach ($custom as $path => $content) {
+      File::dump(self::$sut . '/' . $path, $content);
+    }
+
+    File::replaceContentInFile(self::$sut . '/.env', '/^DRUPAL_THEME=.*$/m', 'DRUPAL_THEME=own_theme');
+
+    $this->runConfigure($this->configureOptions(FALSE, ['--' . ConfigureCommand::OPTION_YES => TRUE]));
+
+    $this->assertFileDoesNotExist(self::$sut . '/AGENTS.md');
+
+    foreach ($custom as $path => $content) {
+      $this->assertSame($content, @file_get_contents(self::$sut . '/' . $path), sprintf('%s should not change', $path));
+    }
+  }
+
+  /**
+   * Data provider for testExistingProjectKeepsItsFiles().
+   *
+   * @return \Iterator<string, array{string}>
+   *   Test data.
+   */
+  public static function dataProviderExistingProjectKeepsItsFiles(): \Iterator {
+    yield 'shipped web root' => ['web'];
+    yield 'renamed web root' => ['docroot'];
   }
 
   /**
@@ -288,6 +404,23 @@ class ConfigureCommandTest extends FunctionalTestCase {
     static::applicationInitFromCommand(InstallCommand::class);
 
     $this->runNonInteractiveInstall(options: $options);
+  }
+
+  /**
+   * Copy the tracked files of the template into the destination.
+   */
+  protected function copyTemplate(): void {
+    $root = File::dir(static::$root);
+    $process = new Process(['git', 'ls-files', '-z', '--', '.', ':!.vortex'], $root);
+    $process->mustRun();
+
+    foreach (array_filter(explode("\0", $process->getOutput())) as $path) {
+      if (file_exists($root . '/' . $path)) {
+        File::copy($root . '/' . $path, self::$sut . '/' . $path);
+      }
+    }
+
+    File::dump(self::$sut . '/.vortex/README.md', 'Maintenance');
   }
 
   /**

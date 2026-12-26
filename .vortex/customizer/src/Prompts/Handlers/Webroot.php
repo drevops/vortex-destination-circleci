@@ -146,6 +146,11 @@ class Webroot extends AbstractHandler {
       throw new \RuntimeException(sprintf('Invalid web root "%s": expected a single directory name.', $v));
     }
 
+    // A project that runs with this web root has no other one to rename.
+    if (!is_dir($t . DIRECTORY_SEPARATOR . $webroot)) {
+      return;
+    }
+
     File::replaceContentAsync([
       sprintf('%s/', $webroot) => $v . '/',
       sprintf('%s\/', $webroot) => $v . '\/',

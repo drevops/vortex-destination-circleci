@@ -13,6 +13,7 @@ use DrevOps\VortexCustomizer\Utils\Env;
 use DrevOps\VortexCustomizer\Utils\File;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
@@ -264,6 +265,55 @@ class UpdateCommandTest extends FunctionalTestCase {
     ], [], TRUE);
 
     $this->assertApplicationAnyOutputContainsOrNot(['* Failed to download Vortex.', '! discovered for', '* ../recipes/drupal_cms_starter']);
+  }
+
+  /**
+   * A dry run shows the answers and downloads nothing.
+   */
+  public function testDryRunDownloadsNothing(): void {
+    static::envUnsetPrefix('VORTEX_CUSTOMIZER');
+    $command = $this->updateCommand();
+    $this->markSutAsVortexProject('{"require": {"drevops/vortex-tooling": "^1.0.0"}}');
+
+    $downloader = $this->createMock(RepositoryDownloader::class);
+    $downloader->expects($this->never())->method('download');
+    $command->setRepositoryDownloader($downloader);
+
+    static::applicationInitFromCommand($command);
+    $this->applicationRun([
+      '--' . UpdateCommand::OPTION_NO_INTERACTION => TRUE,
+      '--' . UpdateCommand::OPTION_DRY_RUN => TRUE,
+      '--' . UpdateCommand::OPTION_DESTINATION => self::$sut,
+    ]);
+
+    $this->assertApplicationAnyOutputContainsOrNot(['* Installation summary', '* Dry run: no files were changed.']);
+  }
+
+  /**
+   * A cancelled run downloads nothing and has its own exit code.
+   */
+  public function testCancelledRunDownloadsNothing(): void {
+    static::envUnsetPrefix('VORTEX_CUSTOMIZER');
+    $command = new class() extends UpdateCommand {
+
+      protected function isWriteApproved(InputInterface $input, string $dir, bool $interactive): bool {
+        return FALSE;
+      }
+
+    };
+    $this->markSutAsVortexProject('{"require": {"drevops/vortex-tooling": "^1.0.0"}}');
+
+    $downloader = $this->createMock(RepositoryDownloader::class);
+    $downloader->expects($this->never())->method('download');
+    $command->setRepositoryDownloader($downloader);
+
+    static::applicationInitFromCommand($command);
+    $this->applicationRun([
+      '--' . UpdateCommand::OPTION_NO_INTERACTION => TRUE,
+      '--' . UpdateCommand::OPTION_DESTINATION => self::$sut,
+    ], [], TRUE);
+
+    $this->assertSame(UpdateCommand::EXIT_CANCELLED, $this->applicationGetTester()->getStatusCode());
   }
 
   /**

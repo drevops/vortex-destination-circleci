@@ -104,6 +104,51 @@ class HttpClientTest extends UnitTestCase {
     $this->assertNotSame('', $response->error, 'The redirect was followed until its protocol was refused.');
   }
 
+  #[DataProvider('dataProviderDownloadPublic')]
+  public function testDownloadPublic(string $path, string $uri): void {
+    $file = self::$tmp . '/downloaded';
+    $response = (new HttpClient())->downloadPublic(self::$url . $path, $file, 10000);
+
+    $this->assertTrue($response->isOk(), $response->describe());
+    $this->assertSame('', $response->body);
+
+    $data = json_decode((string) file_get_contents($file), TRUE);
+    $this->assertIsArray($data);
+    $this->assertSame($uri, $data['uri']);
+  }
+
+  public static function dataProviderDownloadPublic(): array {
+    return [
+      'file' => ['/a', '/a'],
+      'redirect' => ['/redirect', '/target'],
+    ];
+  }
+
+  #[DataProvider('dataProviderDownloadPublicFails')]
+  public function testDownloadPublicFails(?string $url, int $max_bytes, string $expected): void {
+    $file = self::$tmp . '/downloaded';
+    $response = (new HttpClient())->downloadPublic($url ?? self::$url . '/a', $file, $max_bytes);
+
+    $this->assertFalse($response->isOk());
+    $this->assertStringContainsString($expected, $response->describe());
+    $this->assertFileDoesNotExist($file);
+  }
+
+  public static function dataProviderDownloadPublicFails(): array {
+    return [
+      'too large' => [NULL, 5, 'The file is larger than 5 bytes'],
+      'other protocol' => ['file://' . __FILE__, 10000, '0 ('],
+    ];
+  }
+
+  public function testMissingPublicFileIsNotSaved(): void {
+    $file = self::$tmp . '/downloaded';
+    $response = (new HttpClient())->downloadPublic(self::$url . '/missing', $file, 10000);
+
+    $this->assertSame('404', $response->describe());
+    $this->assertFileDoesNotExist($file);
+  }
+
   public function testNoResponse(): void {
     $response = (new HttpClient())->request('GET', 'http://127.0.0.1:' . self::findFreePort());
 

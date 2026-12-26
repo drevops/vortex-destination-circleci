@@ -7,8 +7,10 @@ namespace DrevOps\VortexTooling;
 use Composer\InstalledVersions;
 use DrevOps\VortexTooling\Command\NotifyCommand;
 use DrevOps\VortexTooling\Command\PullDbCommand;
+use DrevOps\VortexTooling\Command\SetupCommand;
 use DrevOps\VortexTooling\Command\ShowStepsCommand;
 use DrevOps\VortexTooling\Command\ShowVariablesCommand;
+use DrevOps\VortexTooling\Command\UpgradeCommand;
 use Symfony\Component\Console\Application as ConsoleApplication;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\CommandNotFoundException;
@@ -32,8 +34,10 @@ class Application extends ConsoleApplication {
     $this->addCommands([
       new NotifyCommand(),
       new PullDbCommand(),
+      new SetupCommand(),
       new ShowStepsCommand(),
       new ShowVariablesCommand(),
+      new UpgradeCommand(),
     ]);
   }
 

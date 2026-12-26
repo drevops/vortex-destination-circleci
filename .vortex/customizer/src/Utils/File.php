@@ -10,13 +10,88 @@ use AlexSkrypnyk\File\File as UpstreamFile;
 class File extends UpstreamFile {
 
   /**
+   * Absolute paths that an in-place run leaves alone.
+   *
+   * @var array<int, string>
+   */
+  protected static array $protectedPaths = [];
+
+  /**
    * Get list of paths to ignore.
    *
    * @return array<int, string>
    *   Array of paths to ignore.
    */
   public static function ignoredPaths(array $paths = []): array {
-    return array_merge(parent::ignoredPaths($paths), static::internalPaths());
+    return array_merge(parent::ignoredPaths($paths), static::internalPaths(), static::$protectedPaths);
+  }
+
+  /**
+   * Leave alone the files of a project that are not its own code.
+   *
+   * These are the packages that Composer installed outside of 'vendor', such
+   * as Drupal core, and the directories with data, logs and uploaded files.
+   *
+   * @param string|null $dir
+   *   The project directory, or NULL to protect nothing.
+   * @param array<string> $webroots
+   *   Names that the web root has before and after the run.
+   */
+  public static function protectGenerated(?string $dir, array $webroots = ['web']): void {
+    static::$protectedPaths = [];
+
+    if ($dir === NULL) {
+      return;
+    }
+
+    $dir = rtrim(static::toForwardSlashes($dir), '/');
+    $paths = ['.artifacts', '.data', '.logs'];
+
+    foreach ($webroots as $webroot) {
+      $paths[] = $webroot . '/sites/default/files';
+      $paths[] = $webroot . '/sites/simpletest';
+    }
+
+    foreach (static::installedPaths($dir) as $path) {
+      $paths[] = $path;
+      [$root, $rest] = explode('/', $path, 2) + [1 => ''];
+
+      if ($rest !== '' && in_array($root, $webroots, TRUE)) {
+        foreach ($webroots as $webroot) {
+          $paths[] = $webroot . '/' . $rest;
+        }
+      }
+    }
+
+    static::$protectedPaths = array_map(static fn(string $path): string => $dir . '/' . $path . '/', array_values(array_unique($paths)));
+  }
+
+  /**
+   * List the directories that Composer installed packages into.
+   *
+   * @param string $dir
+   *   The project directory.
+   *
+   * @return array<int, string>
+   *   Paths relative to the project, without those in 'vendor'.
+   */
+  protected static function installedPaths(string $dir): array {
+    $file = $dir . '/vendor/composer/installed.json';
+    $installed = is_file($file) ? json_decode((string) file_get_contents($file), TRUE) : NULL;
+    $packages = is_array($installed) && is_array($installed['packages'] ?? NULL) ? $installed['packages'] : [];
+    $paths = [];
+
+    foreach ($packages as $package) {
+      $path = is_array($package) ? ($package['install-path'] ?? NULL) : NULL;
+
+      // The path is relative to 'vendor/composer', so a package outside of
+      // 'vendor' is 2 levels up.
+      if (is_string($path) && preg_match('#^\.\./\.\./(?!\.\.)(.+?)/?$#', $path, $matches) === 1) {
+        $paths[] = $matches[1];
+      }
+    }
+
+    return $paths;
   }
 
   /**

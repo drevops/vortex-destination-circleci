@@ -162,8 +162,11 @@ class Theme extends AbstractHandler {
 
     // Remove the theme-related files from the template if not found OR
     // if found, but the theme is not from Vortex.
+    // An in-place run has no template theme: the one it finds is the project's.
     if (
       $this->isInstalled()
+      &&
+      !$this->config->isInPlaceUpdate()
       &&
       (
         empty($file_dst)

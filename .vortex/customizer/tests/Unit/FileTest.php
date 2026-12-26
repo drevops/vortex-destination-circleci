@@ -30,6 +30,31 @@ class FileTest extends UnitTestCase {
     yield 'hidden file not matched' => ['/.gitignore', FALSE];
   }
 
+  public function testProtectGenerated(): void {
+    $dir = File::toForwardSlashes(self::$tmp) . '/protected';
+    File::dump($dir . '/vendor/composer/installed.json', (string) json_encode([
+      'packages' => [
+        ['name' => 'drupal/core', 'install-path' => '../../web/core'],
+        ['name' => 'drupal/a_recipe', 'install-path' => '../../recipes/a_recipe/'],
+        ['name' => 'symfony/console', 'install-path' => '../symfony/console'],
+        ['name' => 'outside/project', 'install-path' => '../../../outside'],
+        ['name' => 'drupal/core-recommended', 'install-path' => NULL],
+      ],
+    ]));
+
+    File::protectGenerated($dir, ['web', 'docroot']);
+    $paths = File::ignoredPaths();
+    File::protectGenerated(NULL);
+
+    $protected = ['.data', 'web/core', 'docroot/core', 'recipes/a_recipe', 'web/sites/default/files', 'docroot/sites/default/files'];
+    foreach ($protected as $path) {
+      $this->assertContains($dir . '/' . $path . '/', $paths);
+      $this->assertNotContains($dir . '/' . $path . '/', File::ignoredPaths());
+    }
+
+    $this->assertSame([], preg_grep('#outside|symfony#', $paths));
+  }
+
   #[DataProvider('dataProviderToRelative')]
   public function testToRelative(string $path, ?string $base, string $expected): void {
     $result = File::toRelative($path, $base);

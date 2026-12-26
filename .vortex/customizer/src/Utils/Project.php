@@ -33,4 +33,17 @@ class Project {
     return File::contains(rtrim($dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'README.md', static::MARKER);
   }
 
+  /**
+   * Check whether a directory holds a template that is not customized yet.
+   *
+   * @param string $dir
+   *   The directory to inspect.
+   *
+   * @return bool
+   *   TRUE when the README that a project gets still has its template name.
+   */
+  public static function isTemplate(string $dir): bool {
+    return File::contains(rtrim($dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'README.dist.md', static::MARKER);
+  }
+
 }

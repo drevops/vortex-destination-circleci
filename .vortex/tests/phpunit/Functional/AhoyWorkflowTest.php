@@ -396,7 +396,7 @@ class AhoyWorkflowTest extends FunctionalTestCase {
   }
 
   #[Group('p3')]
-  public function testAhoyUpdateVortexLatest(): void {
+  public function testAhoyUpgradeVortexLatest(): void {
     // For test performance, we only export the current codebase without git
     // history in the setUp(). For this test, though, we need git history to
     // simulate Vortex template repository.
@@ -424,6 +424,7 @@ class AhoyWorkflowTest extends FunctionalTestCase {
 
     $this->logSubstep('Simulate dependencies installation');
     $this->createInstalledDependenciesStub();
+    $this->installToolingLibraries();
 
     // Simulate an upgrade from an older Vortex version that shipped scripts
     // at 'scripts/vortex/' before they were extracted into the
@@ -448,16 +449,13 @@ class AhoyWorkflowTest extends FunctionalTestCase {
     $this->logNote(sprintf('Update 2 Vortex version commit hash: %s', $latest_commit2));
 
     $this->logSubstep('Build the Vortex customizer to be used for update');
-    // This is required as the update script will remove the customizer after
-    // the update.
     $customizer_bin = $this->buildCustomizer();
 
     $this->logSubstep('Update Vortex from the template repository');
-    $this->cmd('ahoy update-vortex', env: [
-      // Use environment variable for this test instead of the argument.
+    $this->cmd('ahoy upgrade-vortex', env: [
+      // Use environment variable for this test instead of the option.
       'VORTEX_CUSTOMIZER_INSTALL_TEMPLATE_REPO' => static::$repo,
-      // Override the customizer path to be called from SUT's update script.
-      'VORTEX_CUSTOMIZER_URL' => 'file://' . $customizer_bin,
+      'VORTEX_CUSTOMIZER_PATH' => $customizer_bin,
       // Do not suppress the customizer output so it could be used in
       // assertions.
       'SHELL_VERBOSITY' => FALSE,
@@ -481,12 +479,12 @@ class AhoyWorkflowTest extends FunctionalTestCase {
     $this->logSubstep('Assert that new changes need to be manually resolved');
     $this->gitAssertNotClean(static::$sut, 'Git working tree should not be clean after Vortex update');
 
-    $this->logSubstep('Assert that the Vortex customizer was removed');
-    $this->assertFileDoesNotExist('customizer.phar', 'Vortex customizer should be removed after update');
+    $this->logSubstep('Assert that the local Vortex customizer was kept');
+    $this->assertFileExists($customizer_bin, 'Local Vortex customizer should be kept after the upgrade');
   }
 
   #[Group('p3')]
-  public function testAhoyUpdateVortexRef(): void {
+  public function testAhoyUpgradeVortexRef(): void {
     // For test performance, we only export the current codebase without git
     // history in the setUp(). For this test, though, we need git history to
     // simulate Vortex template repository.
@@ -514,6 +512,7 @@ class AhoyWorkflowTest extends FunctionalTestCase {
 
     $this->logSubstep('Simulate dependencies installation');
     $this->createInstalledDependenciesStub();
+    $this->installToolingLibraries();
     $this->gitCommitAll(static::$sut, 'Added SUT dependencies');
 
     $this->logSubstep('Adding new commits to Vortex');
@@ -529,16 +528,13 @@ class AhoyWorkflowTest extends FunctionalTestCase {
     $this->logNote(sprintf('Update 2 Vortex version commit hash: %s', $latest_commit2));
 
     $this->logSubstep('Build the Vortex customizer to be used for update');
-    // This is required as the update script will remove the customizer after
-    // the update.
     $customizer_bin = $this->buildCustomizer();
 
     $this->logSubstep('Update Vortex from the template repository');
-    // Use the argument instead of `VORTEX_CUSTOMIZER_INSTALL_TEMPLATE_REPO`
+    // Use the option instead of `VORTEX_CUSTOMIZER_INSTALL_TEMPLATE_REPO`
     // variable.
-    $this->cmd('ahoy update-vortex ' . static::$repo . '#' . $latest_commit1, txt: 'Update Vortex to a specific version', env: [
-      // Override the customizer path to be called from SUT's update script.
-      'VORTEX_CUSTOMIZER_URL' => 'file://' . $customizer_bin,
+    $this->cmd('ahoy upgrade-vortex --uri=' . static::$repo . '#' . $latest_commit1, txt: 'Update Vortex to a specific version', env: [
+      'VORTEX_CUSTOMIZER_PATH' => $customizer_bin,
       // Do not suppress the customizer output so it could be used in
       // assertions.
       'SHELL_VERBOSITY' => FALSE,
@@ -558,8 +554,8 @@ class AhoyWorkflowTest extends FunctionalTestCase {
     $this->logSubstep('Assert that new changes need to be manually resolved');
     $this->gitAssertNotClean(static::$sut, 'Git working tree should not be clean after Vortex update');
 
-    $this->logSubstep('Assert that the Vortex customizer was removed');
-    $this->assertFileDoesNotExist('customizer.phar', 'Vortex customizer should be removed after update');
+    $this->logSubstep('Assert that the local Vortex customizer was kept');
+    $this->assertFileExists($customizer_bin, 'Local Vortex customizer should be kept after the upgrade');
   }
 
   #[Group('p2')]
