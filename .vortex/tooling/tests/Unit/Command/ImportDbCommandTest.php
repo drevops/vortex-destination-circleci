@@ -53,6 +53,7 @@ class ImportDbCommandTest extends CommandTestCase {
     parent::setUp();
 
     self::envUnsetPrefix('LAGOON_');
+    self::envUnsetMultiple(['CIRCLECI', 'GITHUB_WORKFLOW', 'GITLAB_CI']);
     // Symfony wraps an exception's message at the width of the terminal.
     self::envSet('COLUMNS', '1000');
     Environment::reset();
