@@ -106,7 +106,7 @@ class PharTest extends FunctionalTestCase {
   public static function dataProviderPharRunsVerb(): \Iterator {
     yield 'install' => ['install', 'Install Vortex from remote or local repository.'];
     yield 'update' => ['update', 'Update the project to a template version, re-applying your answers.'];
-    yield 'configure' => ['configure', 'Reconfigure an existing project in place.'];
+    yield 'configure' => ['configure', 'Configure a project in place, without downloading a template.'];
   }
 
   /**

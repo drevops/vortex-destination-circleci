@@ -172,15 +172,15 @@ Variables are scoped by what they configure. Customizer settings use the
 `VORTEX_CUSTOMIZER_` prefix, and settings that belong to the `install`
 command use `VORTEX_CUSTOMIZER_INSTALL_`.
 
-| Variable                                  | Purpose                                     |
-|-------------------------------------------|---------------------------------------------|
-| `VORTEX_CUSTOMIZER_VERSION`               | Overrides the stamped version               |
-| `VORTEX_CUSTOMIZER_URL`                   | Where `vortex-update` downloads the PHAR    |
-| `VORTEX_CUSTOMIZER_PATH`                  | Local PHAR path, overrides the URL          |
-| `VORTEX_CUSTOMIZER_URL_CACHE_BUST`        | Cache-busting parameter for the URL         |
-| `VORTEX_CUSTOMIZER_INSTALL_TMP_DIR`       | Working directory for the downloaded source |
-| `VORTEX_CUSTOMIZER_INSTALL_TEMPLATE_REPO` | Template repository to install from         |
-| `VORTEX_CUSTOMIZER_INSTALL_PROMPT_<ID>`   | Answer for a single prompt                  |
+| Variable                                  | Purpose                                                     |
+|-------------------------------------------|-------------------------------------------------------------|
+| `VORTEX_CUSTOMIZER_VERSION`               | Overrides the stamped version                               |
+| `VORTEX_CUSTOMIZER_URL`                   | Where `vortex setup` and `vortex upgrade` download the PHAR |
+| `VORTEX_CUSTOMIZER_CHECKSUMS_URL`         | Where they download its SHA-256 checksum                    |
+| `VORTEX_CUSTOMIZER_PATH`                  | Local PHAR path, overrides the URL                          |
+| `VORTEX_CUSTOMIZER_INSTALL_TMP_DIR`       | Working directory for the downloaded source                 |
+| `VORTEX_CUSTOMIZER_INSTALL_TEMPLATE_REPO` | Template repository to install from                         |
+| `VORTEX_CUSTOMIZER_INSTALL_PROMPT_<ID>`   | Answer for a single prompt                                  |
 
 The superseded `VORTEX_INSTALLER_*` names still resolve. When a current
 name is unset, the matching legacy name supplies the value, and the run

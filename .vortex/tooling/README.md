@@ -39,6 +39,8 @@ vendor/bin/vortex show steps show variables  # Print a command's steps
 vendor/bin/vortex help show variables  # Show a command's help
 vendor/bin/vortex notify slack,email   # Tell people about a deployment
 vendor/bin/vortex pull db              # Bring a copy of the database here
+vendor/bin/vortex setup                # Change how the project works
+vendor/bin/vortex upgrade --to=2.1.0   # Move to another version of Vortex
 ```
 
 Type command names in full. An abbreviation such as `vortex show` stops with
@@ -143,6 +145,30 @@ because they're secrets.
 
 The command prints the path of the copy. When the depot has only copies of
 the other kind, the command stops and says so.
+
+### Set up and upgrade a project
+
+`vortex setup` asks how the project should work and changes its files in
+place. `vortex upgrade` downloads a newer version of the template and
+reapplies the project's answers. Both show the answers and ask before they
+write.
+
+Both commands download the Vortex customizer and compare its SHA-256 with
+the checksum published in the latest GitHub release. A customizer without a
+matching checksum doesn't run, unless you pass
+`--allow-unverified-customizer`.
+
+To run them without a terminal, give the answers up front:
+
+```bash
+vendor/bin/vortex setup --schema                   # Print every question
+vendor/bin/vortex setup --dry-run                  # Print the answers in use
+vendor/bin/vortex setup --prompts=answers.json     # Write other answers
+vendor/bin/vortex upgrade --prompts=answers.json   # Upgrade with them
+```
+
+`vortex setup --fresh` also pulls the database and starts the site. It needs
+an `ahoy fresh` command in the project.
 
 ### Settings that `.env` can't contain
 

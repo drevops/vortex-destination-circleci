@@ -96,7 +96,7 @@ queue](https://github.com/drevops/vortex/issues).
 
 ## How hard is it to upgrade?
 
-The update itself is 1 command, `ahoy update-vortex`, which pulls in the
+The update itself is 1 command, `ahoy upgrade-vortex`, which pulls in the
 latest **Vortex** release for your major version. It replaces the files the
 template ships and removes the files the new release stopped shipping, when
 your copy still matches what **Vortex** installed. It records the project
@@ -124,5 +124,6 @@ covers the full procedure.
 
 The [customizer](installation.mdx) walks you through the features panel by
 panel and installs only the ones you pick. You run it when you create a
-project, and `ahoy update-vortex` runs it again on every update with the
-answers it finds in your project.
+project, and `ahoy upgrade-vortex` runs it again on every update with the
+answers it finds in your project. To change an answer between updates, run
+`vendor/bin/vortex setup`.

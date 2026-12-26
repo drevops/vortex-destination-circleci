@@ -317,6 +317,24 @@ To add a channel:
 
    The header of the script lists the settings that each channel needs.
 
+### Setup and upgrade
+
+`vortex setup` and `vortex upgrade` extend `CustomizerCommand`, which
+downloads the customizer, checks it, and runs its `configure` or `update`
+command:
+
+- The SHA-256 of the download must match the `customizer.phar` entry in the
+  `SHA256SUMS` file of the latest GitHub release. Otherwise, the command
+  removes the download and stops.
+- The download is kept in `vendor/` while it runs, because `configure`
+  rewrites the project's files everywhere else.
+- In a terminal, the customizer asks for the approval after it shows the
+  answers. With `--prompts`, the customizer asks nothing, so the command
+  shows the answers and asks.
+
+To try a change to the customizer, set `VORTEX_CUSTOMIZER_PATH` to a local
+build. The command runs it without a check.
+
 ### Places
 
 `Places` finds the origins and depots of 1 dataset from its variables, such

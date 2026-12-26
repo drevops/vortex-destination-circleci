@@ -98,11 +98,20 @@ class RouteCommandTest extends FunctionalTestCase {
     $output = $this->runRouted([
       '--destination' => self::$sut,
       '--no-interaction' => TRUE,
+      '--dry-run' => TRUE,
     ]);
 
     // The configure verb reports the collected answers as JSON; the install
     // verb never would.
     $this->assertJson(trim($output));
+  }
+
+  public function testUnapprovedChangesToExistingProjectAreRefused(): void {
+    $this->markSutAsVortexProject();
+
+    $this->runRouted(['--destination' => self::$sut, '--no-interaction' => TRUE], TRUE);
+
+    $this->assertApplicationAnyOutputContainsOrNot('* Use --yes to write the answers, or --dry-run to read them.');
   }
 
   /**
