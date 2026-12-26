@@ -129,7 +129,7 @@ class ToolDownloader {
    *
    * @param string $url
    *   The URL.
-   * @param array<string, mixed> $options
+   * @param array{sink?: string} $options
    *   More request options.
    *
    * @return string
