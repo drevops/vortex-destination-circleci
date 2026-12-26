@@ -408,6 +408,33 @@ a place isn't configured. They also refuse the name of a provider, such as
 Read a setting of a place with `$place->get('BUCKET')`. The settings of each
 provider and their defaults are in `src/Provider.php`.
 
+### Environments
+
+`EnvironmentsTrait` finds the environment that an `EnvironmentName` names on
+Lagoon or Acquia. A command uses its methods in this order:
+
+1. In `collectFacts()`, call `findEnvironment()` and give its result to
+   `Facts` as `placeReach`. The decision then asks when several
+   environments match and refuses when none does.
+2. In `ask()`, call `chooseEnvironment()`. It returns `FALSE` when the
+   person chooses none.
+3. In `explain()`, return `explainEnvironment('from')` for the reasons
+   `ChooseEnvironment` and `NoSuchPlace`. The argument is the option that
+   takes the name. The text lists the commands to choose from, or what the
+   hosting has.
+4. In `describe()`, add `$this->environment->describe()` to the approval
+   details.
+
+`tests/Fixtures/Command/EnvironmentCommand.php` shows all 4.
+
+`EnvironmentTypeDetector` runs `src/detect-environment-type.php` in a
+separate PHP process for each environment. The process gets only the
+variables that the hosting sets there and the project's
+`VORTEX_ENVIRONMENT_*`. It loads the
+project's `settings.environment.php` and then
+`drevops/environment-detector`, as the site does. To change how a type is
+found, change 1 of those 2.
+
 ### Commands for a provider
 
 `PullDbCommand` only chooses the depot. An internal command for the depot's

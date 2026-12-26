@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\HostingCli;
 
+use DrevOps\VortexTooling\HostingEnvironment;
 use DrevOps\VortexTooling\Tool;
 use DrevOps\VortexTooling\ToolDownloader;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -74,6 +75,45 @@ class LagoonCli extends HostingCli {
     $architecture = strtr($machine === '' ? php_uname('m') : $machine, ['x86_64' => 'amd64', 'aarch64' => 'arm64']);
 
     return new Tool('lagoon', $version, sprintf('%s/lagoon-cli-%s-%s-%s', $release, $version, strtolower($system), $architecture), $release . '/checksums.txt', $directory, 'VORTEX_LAGOONCLI_PATH');
+  }
+
+  /**
+   * Lists the project's environments.
+   *
+   * @return list<\DrevOps\VortexTooling\HostingEnvironment>
+   *   The environments, without their types.
+   */
+  public function listEnvironments(): array {
+    $rows = $this->run('list', 'environments')['data'] ?? NULL;
+
+    if (!is_array($rows)) {
+      throw new \RuntimeException(sprintf('Lagoon did not list the environments of the project "%s".', $this->project));
+    }
+
+    $environments = [];
+
+    // A project without environments has 1 empty row.
+    foreach (array_filter($rows) as $row) {
+      $name = is_array($row) ? $row['name'] ?? NULL : NULL;
+      $type = is_array($row) ? $row['environmenttype'] ?? NULL : NULL;
+
+      // Without its type, Production looks like any other environment.
+      if (!is_string($name) || !is_string($type)) {
+        throw new \RuntimeException(sprintf('Lagoon did not give the name and the type of every environment of the project "%s".', $this->project));
+      }
+
+      // Only a deployed branch gives its name to the environment.
+      $deploy_type = is_string($row['deploytype'] ?? NULL) ? strtolower($row['deploytype']) : '';
+      $branch = in_array($deploy_type, ['pullrequest', 'promote'], TRUE) ? '' : $name;
+
+      $environments[] = new HostingEnvironment($name, $name, $branch, [
+        'LAGOON_KUBERNETES' => 'lagoon',
+        'LAGOON_ENVIRONMENT_TYPE' => strtolower($type),
+        'LAGOON_GIT_BRANCH' => $name,
+      ]);
+    }
+
+    return $environments;
   }
 
   /**

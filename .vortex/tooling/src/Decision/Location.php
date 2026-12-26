@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Decision;
 
+use DrevOps\VortexTooling\NamePatterns;
+
 /**
  * Where a command does its work.
  */
@@ -47,19 +49,7 @@ enum Location: string {
 
     $name = $acquia_name !== '' ? $acquia_name : $variables['LAGOON_GIT_BRANCH'] ?? '';
 
-    if ($name === '') {
-      return self::Hosting;
-    }
-
-    foreach (explode(',', $variables['VORTEX_ENVIRONMENT_PROD'] ?? '') as $pattern) {
-      $regex = str_replace(['\*', '\?'], ['.*', '.'], preg_quote(trim($pattern), '/'));
-
-      if (preg_match('/^' . $regex . '$/D', $name)) {
-        return self::Production;
-      }
-    }
-
-    return self::Hosting;
+    return $name !== '' && NamePatterns::matches($variables['VORTEX_ENVIRONMENT_PROD'] ?? '', $name) ? self::Production : self::Hosting;
   }
 
   /**

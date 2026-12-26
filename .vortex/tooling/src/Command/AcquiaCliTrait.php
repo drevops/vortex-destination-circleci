@@ -26,6 +26,9 @@ trait AcquiaCliTrait {
   #[Setting('VORTEX_HOSTING_ACQUIA_SECRET', 'Secret of the Acquia Cloud API. Needed only to reach Acquia')]
   protected string $acquiaSecret = '';
 
+  #[Setting('VORTEX_HOSTING_ACQUIA_APP_NAME', 'Name of the Acquia application. Needed only to find an environment')]
+  protected string $acquiaAppName = '';
+
   /**
    * Creates the Acquia CLI.
    *

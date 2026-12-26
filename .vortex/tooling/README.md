@@ -38,6 +38,7 @@ vendor/bin/vortex check local          # Check your machine and the local stack
 vendor/bin/vortex show variables       # Print every value and its source
 vendor/bin/vortex show steps show variables  # Print a command's steps
 vendor/bin/vortex help show variables  # Show a command's help
+vendor/bin/vortex list environments    # Print the hosting's environments
 vendor/bin/vortex notify slack,email   # Tell people about a deployment
 vendor/bin/vortex pull db              # Bring a copy of the database here
 vendor/bin/vortex import db client.sql # Load a database dump
@@ -140,6 +141,41 @@ and `VORTEX_HOSTING_ACQUIA_SECRET` in `.env.local`, because they're secrets.
 
 Each command logs in with a temporary configuration and removes it when it
 ends. Your own `lagoon` and `acli` configuration stays unchanged.
+
+### See your hosting's environments
+
+`vortex list environments` prints which environment each of the names `prod`,
+`stage`, `uat`, and `dev` finds on Lagoon or Acquia. It also prints the branch
+or tag that each environment runs:
+
+```text
+Name  Environment Type        Branch
+prod  main        production  main
+stage release/1.2 stage       release/1.2
+uat   -           -           -
+dev   develop     development develop
+-     pr-123      preview     -
+```
+
+A pull request environment on Lagoon has no branch in the list.
+
+Set `VORTEX_HOSTING` to `lagoon` or `acquia`, and set the login from the
+previous section. For Acquia, also set `VORTEX_HOSTING_ACQUIA_APP_NAME` to
+the name of your application.
+
+The environments get their types in the same way as your site does. To use
+your own names, set these variables:
+
+| Variable | Name |
+|----------|------|
+| `VORTEX_ENVIRONMENT_PROD` | `prod` |
+| `VORTEX_ENVIRONMENT_STAGE` | `stage` |
+| `VORTEX_ENVIRONMENT_UAT` | `uat` |
+| `VORTEX_ENVIRONMENT_DEV` | `dev` |
+
+Each variable holds comma-separated names or patterns, such as
+`uat,release/*`. When it's set, its name finds only the environments in it.
+No environment is `uat` until you set `VORTEX_ENVIRONMENT_UAT`.
 
 ### Pull a database
 

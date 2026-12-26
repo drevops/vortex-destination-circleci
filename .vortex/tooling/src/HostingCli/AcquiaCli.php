@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\HostingCli;
 
+use DrevOps\VortexTooling\HostingEnvironment;
 use DrevOps\VortexTooling\Tool;
 use DrevOps\VortexTooling\ToolDownloader;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -106,6 +107,84 @@ class AcquiaCli extends HostingCli {
     $items = is_array($response['_embedded'] ?? NULL) ? $response['_embedded']['items'] ?? [] : $response;
 
     return is_array($items) ? array_values(array_filter($items, is_array(...))) : [];
+  }
+
+  /**
+   * Finds an application that the login can reach.
+   *
+   * A UUID or a hosting ID comes before a name, which is free text.
+   *
+   * @param string $name
+   *   Name, UUID or hosting ID of the application, such as 'prod:mysite', or
+   *   the hosting ID without its realm. Upper and lower case are the same.
+   *
+   * @return string
+   *   The UUID.
+   */
+  public function findApplication(string $name): string {
+    $name = strtolower($name);
+    $labels = [];
+    $by_id = [];
+    $by_name = [];
+
+    foreach ($this->list('api:applications:list') as $application) {
+      $hosting = is_array($application['hosting'] ?? NULL) ? $application['hosting']['id'] ?? '' : '';
+      $hosting = is_string($hosting) ? $hosting : '';
+      $uuid = is_string($application['uuid'] ?? NULL) ? $application['uuid'] : '';
+      $label = is_string($application['name'] ?? NULL) ? $application['name'] : '';
+
+      if ($uuid === '') {
+        continue;
+      }
+
+      $labels[$uuid] = sprintf('%s (%s)', $label, $hosting === '' ? $uuid : $hosting);
+
+      if (in_array($name, [strtolower($uuid), strtolower($hosting)], TRUE)) {
+        $by_id[] = $uuid;
+      }
+      elseif (in_array($name, [strtolower($label), strtolower((string) preg_replace('/^.*:/', '', $hosting))], TRUE)) {
+        $by_name[] = $uuid;
+      }
+    }
+
+    $matches = $by_id === [] ? $by_name : $by_id;
+
+    if ($matches === []) {
+      throw new \RuntimeException(sprintf('Acquia has no application "%s" that this login can reach. It can reach: %s.', $name, $labels === [] ? 'none' : implode(', ', $labels)));
+    }
+
+    if (count($matches) > 1) {
+      throw new \RuntimeException(sprintf('Several Acquia applications match "%s": %s. Set VORTEX_HOSTING_ACQUIA_APP_NAME to the ID in brackets.', $name, implode(', ', array_intersect_key($labels, array_flip($matches)))));
+    }
+
+    return $matches[0];
+  }
+
+  /**
+   * Lists the environments of an application.
+   *
+   * @param string $application
+   *   The UUID of the application.
+   *
+   * @return list<\DrevOps\VortexTooling\HostingEnvironment>
+   *   The environments, without their types.
+   */
+  public function listEnvironments(string $application): array {
+    $environments = [];
+
+    foreach ($this->list('api:applications:environment-list', $application) as $item) {
+      $id = $item['id'] ?? NULL;
+      $name = $item['name'] ?? NULL;
+      $branch = is_array($item['vcs'] ?? NULL) ? $item['vcs']['path'] ?? '' : '';
+
+      if (!is_string($id) || !is_string($name)) {
+        throw new \RuntimeException(sprintf('Acquia did not give the ID and the name of every environment of the application "%s".', $application));
+      }
+
+      $environments[] = new HostingEnvironment($id, $name, is_string($branch) ? $branch : '', ['AH_SITE_ENVIRONMENT' => $name]);
+    }
+
+    return $environments;
   }
 
   /**
