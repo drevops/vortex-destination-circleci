@@ -94,6 +94,9 @@ None stated by the owners.
   A script can replace any step, a protective one included. Only a step with a
   `Contract` is checked afterwards, in `VortexCommand::runStep()`, so a
   protective step needs a contract that verifies its result.
+  `checkLevel()` sees only the changes that a step declares, so a script of a
+  command with the approval level `none` runs without an approval. The output
+  of a script is printed as it is, without the redaction of I2.
 - invariants:
   - I1 A command stops when the committed `.env` holds an approval, a production
     source or a value that turns sanitization off. Enforced:
