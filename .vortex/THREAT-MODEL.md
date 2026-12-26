@@ -84,8 +84,10 @@ None stated by the owners.
   The `VORTEX_<dataset>_ORIGIN` and `VORTEX_<dataset>_DEPOT` variables, with or
   without a number, choose where data is pulled from and pushed to.
   Tools that are not installed, such as `sanitizer`, `lagoon` and `acli`, are
-  downloaded from their GitHub releases. The responses of `lagoon` and `acli`
-  come from the hosting.
+  downloaded from their GitHub releases. GitHub's API supplies the checksum of
+  an `acli` version that `AcquiaCli::CHECKSUMS` does not list. The responses of
+  `lagoon` come from the Lagoon SSH host and GraphQL endpoint, and the ones of
+  `acli` from the Acquia Cloud API.
   `Places::findSharedLocations()` finds a depot at the location of another
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
