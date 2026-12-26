@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Command;
 
+use DrevOps\VortexTooling\Contract;
 use DrevOps\VortexTooling\Copy;
 use DrevOps\VortexTooling\CopyWriter;
 use DrevOps\VortexTooling\Decision\Decision;
@@ -142,12 +143,13 @@ abstract class PullDbPlaceCommand extends VortexCommand {
   protected function handle(): void {
     $name = (string) $this->copy;
     $path = Copy::getDir($this->variables, $this->place->dataset) . '/' . $name;
+    $contract = new Contract($path . ' is complete and is the copy pulled last', fn(): bool => $this->isPulledLast($path), ['VORTEX_STEP_FILE' => $path]);
 
     if ($this->isHere($path)) {
       $this->step('use-copy', sprintf('Use %s, which is already here', $name), function () use ($path): void {
         CopyWriter::markPulled($path);
         $this->printPath($path);
-      }, changes: 'the date of the copy');
+      }, changes: 'the date of the copy', contract: $contract);
 
       return;
     }
@@ -155,7 +157,22 @@ abstract class PullDbPlaceCommand extends VortexCommand {
     $this->step('download-copy', sprintf('Download %s from %s', $name, $this->getPlaceLabel()), function () use ($name, $path): void {
       CopyWriter::savePulled($path, fn(string $temporary) => $this->download($name, $temporary));
       $this->printPath($path);
-    }, changes: 'the copies on this machine');
+    }, changes: 'the copies on this machine', contract: $contract);
+  }
+
+  /**
+   * Checks that a copy is complete and is the one that was pulled last.
+   *
+   * @param string $path
+   *   Path of the copy.
+   *
+   * @return bool
+   *   TRUE if it was pulled last. A copy that is not complete throws.
+   */
+  protected function isPulledLast(string $path): bool {
+    CopyWriter::check($path);
+
+    return (string) Copy::findPulledLast(dirname($path), $this->place->dataset) === basename($path);
   }
 
   /**
