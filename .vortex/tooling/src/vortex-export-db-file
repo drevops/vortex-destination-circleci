@@ -51,7 +51,7 @@ TASK(
   'Exporting database to the dump file.',
   sprintf('Exported database dump saved %s.', $dump_file),
   function () use ($dump_file_drush, $dump_file, $structure_tables): void {
-    drush('sql:dump --skip-tables-key=common --structure-tables-list=' . escapeshellarg($structure_tables) . ' --result-file=' . escapeshellarg($dump_file_drush) . ' -q');
+    drush('sql:dump --skip-tables-key=common --skip-tables-list=vortex_copy --structure-tables-list=' . escapeshellarg($structure_tables) . ' --result-file=' . escapeshellarg($dump_file_drush) . ' -q');
 
     // Check that file was saved.
     if (!file_exists($dump_file) || filesize($dump_file) <= 0) {

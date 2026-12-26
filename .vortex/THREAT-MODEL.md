@@ -163,7 +163,8 @@ None stated by the owners.
   - I14 Email is rerouted outside production, local and CI environments unless
     `DRUPAL_REROUTE_EMAIL_DISABLED` is `1`. Enforced:
     `web/sites/default/includes/modules/settings.reroute_email.php`.
-  - I15 Nginx answers requests for private backups with a 404. Enforced:
+  - I15 Nginx answers requests for private backups and copies with a 404.
+    Enforced:
     `.docker/config/nginx/private-backups.conf`.
   - I16 Custom trusted hosts are matched as literal names. Enforced:
     `web/sites/default/includes/modules/settings.trusted_hosts.php`.

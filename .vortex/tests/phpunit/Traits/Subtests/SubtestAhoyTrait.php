@@ -313,12 +313,14 @@ trait SubtestAhoyTrait {
     $this->assertFileContainsString('config/default/core.extension.yml', 'sw_search', 'Module "sw_search" should appear in the exported extension list');
 
     $this->seedCacheTableRow();
+    $this->rememberLoadedCopy();
 
     $this->cmd('ahoy export-db db.sql', '* Exported database dump saved', 'Export database should complete successfully');
     $this->syncToHost('.data');
     $this->assertFileExists('.data/db.sql', 'Database dump file should exist after export');
 
     $this->assertDumpExcludesCacheTableData('.data/db.sql');
+    $this->assertFileNotContainsString('.data/db.sql', 'vortex_copy', 'The name of the loaded copy should not be present in the dump');
 
     $this->cmd(
       'ahoy provision',
@@ -395,6 +397,37 @@ trait SubtestAhoyTrait {
     File::dump($probe_file, "SELECT cid FROM cache_vortex_probe;\n");
     $this->syncToContainer($probe_file);
     $this->cmd('ahoy drush sql:query --file=../' . $probe_file, '* SEEDED_CACHE_ROW_MARKER', 'Seeded cache row should be stored in the database');
+  }
+
+  protected function rememberLoadedCopy(): void {
+    $this->logSubstep('Remember the name of the loaded copy before the export');
+
+    $probe_file = '.data/probe-loaded-copy.php';
+    File::dump($probe_file, <<<'PROBE'
+<?php
+
+use DrevOps\VortexTooling\Copy;
+use DrevOps\VortexTooling\LoadedCopy;
+use Symfony\Component\Process\Process;
+
+require_once '/app/vendor/autoload.php';
+
+$loaded = new LoadedCopy(fn(string ...$arguments): string => (new Process(['./vendor/bin/drush', '-y', ...$arguments], '/app'))->mustRun()->getOutput());
+
+print 'before: ' . var_export($loaded->recall(), TRUE) . PHP_EOL;
+$loaded->remember("client's \"dump\" \\ é.sql");
+print 'other name: ' . $loaded->recall() . PHP_EOL;
+$loaded->remember('db.prod.raw.20260101-000000.sql');
+$loaded->markSanitized(new Copy('db', 'local', TRUE, new DateTimeImmutable()));
+print 'sanitized: ' . $loaded->recall() . PHP_EOL;
+
+PROBE);
+    $this->syncToContainer($probe_file);
+    $this->cmd('docker compose exec -T cli php ' . $probe_file, [
+      '* before: NULL',
+      "* other name: client's \"dump\" \\ é.sql",
+      '* sanitized: db.prod.sanitized.20260101-000000.sql',
+    ], 'Database should remember the name of its copy');
   }
 
   protected function assertDumpExcludesCacheTableData(string $file): void {
@@ -1472,21 +1505,24 @@ trait SubtestAhoyTrait {
 
     $status = 'docker compose exec -T cli curl -sS -o /dev/null -w "%{http_code}"';
 
-    $this->logSubstep('Create a public file and files in the private backups directories');
-    $this->cmd('docker compose exec -T cli mkdir -p web/sites/default/files/private/backups/pre_deployment_backups web/sites/other/files/private/backups/.well-known', txt: 'Private backups directories should be created');
-    $this->cmd('docker compose exec -T cli touch web/sites/default/files/vortex-public.txt web/sites/default/files/private/backups/pre_deployment_backups/export_db_20260101_000000.sql web/sites/other/files/private/backups/vortex-backup.txt web/sites/other/files/private/backups/.well-known/security.txt', txt: 'Test files should be created');
+    $this->logSubstep('Create a public file and files in the private backups and copies directories');
+    $this->cmd('docker compose exec -T cli mkdir -p web/sites/default/files/private/backups/pre_deployment_backups web/sites/other/files/private/backups/.well-known web/sites/default/files/private/copies/files.prod.raw.20260101-000000/.well-known web/sites/other/files/private/copies', txt: 'Private backups and copies directories should be created');
+    $this->cmd('docker compose exec -T cli touch web/sites/default/files/vortex-public.txt web/sites/default/files/private/backups/pre_deployment_backups/export_db_20260101_000000.sql web/sites/other/files/private/backups/vortex-backup.txt web/sites/other/files/private/backups/.well-known/security.txt web/sites/default/files/private/copies/db.prod.raw.20260101-000000.sql web/sites/default/files/private/copies/files.prod.raw.20260101-000000/.well-known/security.txt web/sites/other/files/private/copies/db.prod.raw.20260101-000000.sql', txt: 'Test files should be created');
     $this->cmd('docker compose exec -T webserver nginx -t', txt: 'Rendered nginx configuration should be valid');
 
     $this->logSubstep('Assert that a file in the public files directory is served');
     $this->cmd($status . ' http://webserver:8080/sites/default/files/vortex-public.txt', '200', 'Public file should be answered with a 200 status');
 
-    $this->logSubstep('Assert that files in the private backups directories are not served');
+    $this->logSubstep('Assert that files in the private backups and copies directories are not served');
     $this->cmd($status . ' http://webserver:8080/sites/default/files/private/backups/pre_deployment_backups/export_db_20260101_000000.sql', '404', 'Pre-deployment database dump should be answered with a 404 status');
     $this->cmd($status . ' http://webserver:8080/sites/other/files/private/backups/vortex-backup.txt', '404', 'Backup of another site directory should be answered with a 404 status');
     $this->cmd($status . ' http://webserver:8080/sites/other/files/private/backups/.well-known/security.txt', '404', 'Backup matching a nested location of the base image should be answered with a 404 status');
+    $this->cmd($status . ' http://webserver:8080/sites/default/files/private/copies/db.prod.raw.20260101-000000.sql', '404', 'Database copy should be answered with a 404 status');
+    $this->cmd($status . ' http://webserver:8080/sites/other/files/private/copies/db.prod.raw.20260101-000000.sql', '404', 'Database copy of another site directory should be answered with a 404 status');
+    $this->cmd($status . ' http://webserver:8080/sites/default/files/private/copies/files.prod.raw.20260101-000000/.well-known/security.txt', '404', 'Files copy matching a nested location of the base image should be answered with a 404 status');
 
     $this->logSubstep('Cleanup after test');
-    $this->cmd('docker compose exec -T cli rm -rf web/sites/other web/sites/default/files/vortex-public.txt web/sites/default/files/private/backups/pre_deployment_backups/export_db_20260101_000000.sql', txt: 'Test files should be removed');
+    $this->cmd('docker compose exec -T cli rm -rf web/sites/other web/sites/default/files/vortex-public.txt web/sites/default/files/private/backups/pre_deployment_backups/export_db_20260101_000000.sql web/sites/default/files/private/copies', txt: 'Test files should be removed');
 
     $this->logStepFinish();
   }

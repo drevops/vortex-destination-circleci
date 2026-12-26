@@ -196,6 +196,23 @@ a place isn't configured. They also refuse the name of a provider, such as
 Read a setting of a place with `$place->get('BUCKET')`. The settings of each
 provider and their defaults are in `src/Provider.php`.
 
+### Copies
+
+A copy of a database or of files is named after what's in it, such as
+`db.prod.sanitized.20261225-020000.sql`. Commands don't build or read these
+names themselves. They use 3 classes in `src/`:
+
+- `Copy` reads and writes a name, and finds the copy to load or push. It
+  also finds the directory that keeps the copies.
+- `CopyWriter` saves a copy under a temporary name, checks it, and then
+  renames it. Its `check()` method also checks a file before an import.
+- `LoadedCopy` keeps the name of the loaded copy in the `vortex_copy` table.
+  Leave this table out of every export.
+
+An export's file date is the time in its name, and a pull sets the file date
+to the time of the pull. So write every copy with `saveExport()` or
+`savePulled()`, because the dates tell exports from pulled copies.
+
 ## Add a Drush listener
 
 Drush discovers listeners only in a project's `drush/Listeners/` directory,
