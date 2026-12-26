@@ -92,14 +92,16 @@ xtrace_on
 #
 # A conflict with every version other than the locked one holds the libraries at
 # their locked versions. Development versions are left out because they can come
-# from a repository that the throwaway project does not have. Advisories do not
-# block a locked version, so a new one cannot break the bootstrap.
+# from a repository that the throwaway project does not have. Advisories and the
+# cooldown do not block a locked version, so neither can break the bootstrap.
+# Versions that are not locked follow the dependency policy of the project.
 # shellcheck disable=SC2016
 php -r '
   $name = "drevops/vortex-tooling";
   $lock = is_file("composer.lock") ? json_decode(file_get_contents("composer.lock"), TRUE) : [];
   $locked = array_column($lock["packages"] ?? [], "version", "name");
-  $project = ["require" => [$name => $locked[$name] ?? json_decode(file_get_contents("composer.json"), TRUE)["require"][$name]]];
+  $root = json_decode(file_get_contents("composer.json"), TRUE);
+  $project = ["require" => [$name => $locked[$name] ?? $root["require"][$name]]];
 
   if (isset($locked[$name])) {
     unset($locked[$name]);
@@ -108,6 +110,9 @@ php -r '
     $project["minimum-stability"] = "dev";
     $project["prefer-stable"] = TRUE;
     $project["config"]["policy"]["advisories"]["block"] = FALSE;
+  }
+  elseif (isset($root["config"]["policy"])) {
+    $project["config"]["policy"] = $root["config"]["policy"];
   }
 
   file_put_contents("vendor-temp/composer.json", json_encode($project));
