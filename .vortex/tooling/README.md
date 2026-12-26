@@ -39,6 +39,7 @@ vendor/bin/vortex show steps show variables  # Print a command's steps
 vendor/bin/vortex help show variables  # Show a command's help
 vendor/bin/vortex notify slack,email   # Tell people about a deployment
 vendor/bin/vortex pull db              # Bring a copy of the database here
+vendor/bin/vortex import db client.sql # Load a database dump
 vendor/bin/vortex setup                # Change how the project works
 vendor/bin/vortex upgrade --to=2.1.0   # Move to another version of Vortex
 ```
@@ -145,6 +146,51 @@ because they're secrets.
 
 The command prints the path of the copy. When the depot has only copies of
 the other kind, the command stops and says so.
+
+### Load a database dump
+
+`vortex import db` drops the tables of the site's database and loads a dump.
+It doesn't apply your code to the loaded database. Name the dump in 1 of
+these ways:
+
+```bash
+# The copy that was pulled last
+vendor/bin/vortex import db
+
+# A file in VORTEX_DB_DIR
+vendor/bin/vortex import db db.prod.raw.20261225-091500.sql
+
+# A path, which has a slash in it
+vendor/bin/vortex import db ./client.sql
+```
+
+You can write `dump` before the name, as in
+`vortex import db dump ./client.sql`.
+
+The command checks the file before it drops anything. It stops when the
+file:
+
+- Is missing, unreadable, or empty.
+- Isn't plain SQL. Unpack a compressed dump first.
+- Has `sanitized` in its copy name but is incomplete. A dump with another
+  name has no sign that it's complete, so the command can't check that.
+
+When the database client has a sandbox mode, or can turn system commands
+off, a dump can't run shell commands. The command prints which protection it
+uses.
+
+The name of the loaded file is kept in the `vortex_copy` table.
+
+On Production, when there's a database already, name the dump and type
+`prod` to approve the import.
+
+A [script that replaces a step](#change-a-commands-steps) gets these
+variables:
+
+| Step | Variable | Must be true after it |
+|------|----------|-----------------------|
+| `load-db` | `VORTEX_STEP_FILE`: the path of the dump | The database has tables |
+| `remember-copy` | `VORTEX_STEP_COPY`: the name of the dump | `vortex_copy` has the name |
 
 ### Set up and upgrade a project
 

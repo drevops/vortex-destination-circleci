@@ -120,7 +120,10 @@ None stated by the owners.
   - I3 Child processes start from an argument list, without a shell. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::runProcess()`,
     which `drush()` and `runScript()` use, and `.vortex/tooling/src/Container.php`
-    `Container::wrap()`, which enters the `cli` container from the host.
+    `Container::wrap()`, which enters the `cli` container from the host. The
+    exception is `.vortex/tooling/src/Command/ImportDbCommand.php`, whose 2
+    constant shell scripts run the client command line that Drush prints. They
+    take 1 option from a constant list, and no file name or setting.
   - I23 A downloaded tool is saved under its final name only after its SHA-256
     checksum matches the one that its release publishes. This does not detect a
     release whose file and checksum were both replaced. Enforced:

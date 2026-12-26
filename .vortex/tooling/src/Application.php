@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling;
 
 use Composer\InstalledVersions;
+use DrevOps\VortexTooling\Command\ImportDbCommand;
 use DrevOps\VortexTooling\Command\NotifyCommand;
 use DrevOps\VortexTooling\Command\PullDbCommand;
 use DrevOps\VortexTooling\Command\SetupCommand;
@@ -32,6 +33,7 @@ class Application extends ConsoleApplication {
     parent::__construct('Vortex', (string) InstalledVersions::getPrettyVersion('drevops/vortex-tooling'));
 
     $this->addCommands([
+      new ImportDbCommand(),
       new NotifyCommand(),
       new PullDbCommand(),
       new SetupCommand(),

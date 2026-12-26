@@ -109,6 +109,8 @@ class AhoyWorkflowTest extends FunctionalTestCase {
 
     $this->subtestAhoyImportDb('.data/mydb.sql');
 
+    $this->subtestVortexImportDb('mydb.sql');
+
     $this->fetchDatabase(TRUE);
 
     $this->subtestAhoyProvision();
