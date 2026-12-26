@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\Group;
  * Tests 'vortex check local'.
  *
  * The tools are scripts in the only directory of 'PATH', so no test depends on
- * what the host has installed.
+ * the tools of the host.
  */
 #[CoversClass(CheckLocalCommand::class)]
 #[Group('cli')]
@@ -40,11 +40,6 @@ class CheckLocalCommandTest extends CommandTestCase {
   const AGENT_KEYS = 'compose exec -T cli bash -c ssh-add -l';
 
   /**
-   * The path of the test process.
-   */
-  protected string $originalPath;
-
-  /**
    * Name of the operating system that the command sees.
    */
   protected string $system = 'Darwin';
@@ -52,16 +47,8 @@ class CheckLocalCommandTest extends CommandTestCase {
   protected function setUp(): void {
     parent::setUp();
 
-    $this->originalPath = (string) getenv('PATH');
-    mkdir('bin');
-    self::envSetMultiple(['PATH' => self::$tmp . '/bin', 'HOME' => self::$tmp, 'USER' => 'testuser']);
+    self::envSetMultiple(['HOME' => self::$tmp, 'USER' => 'testuser']);
     $this->registerMock('php_uname', self::MOCK_NAMESPACE, fn(string $mode): string => $mode === 's' ? $this->system : '1.2.3');
-  }
-
-  protected function tearDown(): void {
-    parent::tearDown();
-
-    putenv('PATH=' . $this->originalPath);
   }
 
   #[DataProvider('dataProviderChecks')]
