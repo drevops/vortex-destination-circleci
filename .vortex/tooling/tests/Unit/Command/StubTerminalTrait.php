@@ -19,8 +19,10 @@ trait StubTerminalTrait {
    *   The HTTP client.
    * @param bool $hasTerminal
    *   Whether a person can answer.
+   * @param bool $hasTerminalOutput
+   *   Whether a person can see the questions.
    */
-  public function __construct(HttpClient $http, protected bool $hasTerminal) {
+  public function __construct(HttpClient $http, protected bool $hasTerminal, protected bool $hasTerminalOutput = TRUE) {
     parent::__construct($http);
   }
 
@@ -29,6 +31,13 @@ trait StubTerminalTrait {
    */
   protected function hasTerminal(): bool {
     return $this->hasTerminal;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function hasTerminalOutput(): bool {
+    return $this->hasTerminalOutput;
   }
 
   /**

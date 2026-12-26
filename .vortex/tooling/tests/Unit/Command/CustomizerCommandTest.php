@@ -133,6 +133,25 @@ PHP;
     ];
   }
 
+  public function testWarningIsNotInTheData(): void {
+    $this->http->responses = [new HttpResponse(200, self::STUB), new HttpResponse(404)];
+
+    $tester = $this->runCommand(['command' => 'setup', '--schema' => TRUE, '--allow-unverified-customizer' => TRUE], $this->createCommand('setup'));
+
+    $this->assertSame('{"stub": true}', $tester->getDisplay());
+    $this->assertStringContainsString('It runs because the check is turned off.', $tester->getErrorOutput());
+  }
+
+  public function testQuestionsNeedTerminalOutput(): void {
+    $this->useLocalStub();
+
+    $tester = $this->runCommand(['command' => 'setup'], $this->createCommand('setup', TRUE, FALSE));
+
+    $this->assertSame(1, $tester->getStatusCode());
+    $this->assertStringContainsString('The questions cannot be shown, because the output is not a terminal.', $tester->getErrorOutput());
+    $this->assertSame([], $this->getRuns());
+  }
+
   public function testDeclined(): void {
     $this->useLocalStub();
     $this->promptyInput('n' . "\n");
@@ -292,16 +311,16 @@ PHP;
   /**
    * Creates a command that records what it runs in the terminal.
    */
-  protected function createCommand(string $name, bool $has_terminal = FALSE): CustomizerCommand {
+  protected function createCommand(string $name, bool $has_terminal = FALSE, bool $has_terminal_output = TRUE): CustomizerCommand {
     if ($name === 'setup') {
-      return new #[AsCommand('setup', 'Set up')] class($this->http, $has_terminal) extends SetupCommand {
+      return new #[AsCommand('setup', 'Set up')] class($this->http, $has_terminal, $has_terminal_output) extends SetupCommand {
 
         use StubTerminalTrait;
 
       };
     }
 
-    return new #[AsCommand('upgrade', 'Upgrade')] class($this->http, $has_terminal) extends UpgradeCommand {
+    return new #[AsCommand('upgrade', 'Upgrade')] class($this->http, $has_terminal, $has_terminal_output) extends UpgradeCommand {
 
       use StubTerminalTrait;
 

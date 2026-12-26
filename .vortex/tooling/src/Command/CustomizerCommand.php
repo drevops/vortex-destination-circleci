@@ -15,7 +15,7 @@ use DrevOps\VortexTooling\StepScripts;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
-use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Process\Process;
 
 /**
@@ -140,6 +140,10 @@ abstract class CustomizerCommand extends VortexCommand {
       return;
     }
 
+    if ($this->isAskedByCustomizer() && !$this->hasTerminalOutput()) {
+      throw new \RuntimeException('The questions cannot be shown, because the output is not a terminal. Do not redirect it, or give the answers with --prompts.');
+    }
+
     $this->step('get-customizer', 'Get the customizer and check it', function (): void {
       $this->getCustomizer();
     });
@@ -231,6 +235,16 @@ abstract class CustomizerCommand extends VortexCommand {
   }
 
   /**
+   * Checks whether the questions can be shown to a person.
+   *
+   * @return bool
+   *   TRUE if the output is a terminal.
+   */
+  protected function hasTerminalOutput(): bool {
+    return Process::isTtySupported();
+  }
+
+  /**
    * Runs the customizer in the project.
    *
    * @param bool $is_dry_run
@@ -308,10 +322,8 @@ abstract class CustomizerCommand extends VortexCommand {
    */
   protected function runInTerminal(array $command_line): Process {
     $process = new Process($command_line, timeout: NULL);
-    $process->setTty(Process::isTtySupported());
-    $process->run(function (string $type, string $data): void {
-      $this->output->write($data, FALSE, OutputInterface::OUTPUT_RAW);
-    });
+    $process->setTty(TRUE);
+    $process->run();
 
     return $process;
   }
@@ -431,13 +443,14 @@ abstract class CustomizerCommand extends VortexCommand {
   }
 
   /**
-   * Prints a warning.
+   * Prints a warning to the error output.
    *
    * @param string $text
    *   The text.
    */
   protected function printWarning(string $text): void {
-    $this->output->writeln(sprintf('<fg=yellow>%s</>', OutputFormatter::escape($text)));
+    $error_output = $this->output instanceof ConsoleOutputInterface ? $this->output->getErrorOutput() : $this->output;
+    $error_output->writeln(sprintf('<fg=yellow>%s</>', OutputFormatter::escape($text)));
   }
 
 }
