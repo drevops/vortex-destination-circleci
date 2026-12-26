@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling;
 
+use DrevOps\VortexTooling\Decision\Location;
+
 /**
  * A word that names one of the project's environments.
  *
@@ -35,6 +37,58 @@ class EnvironmentName {
    */
   public static function getVariable(string $role): string {
     return 'VORTEX_ENVIRONMENT_' . strtoupper($role);
+  }
+
+  /**
+   * Finds the name of the environment that has the variables.
+   *
+   * @param array<string, string> $variables
+   *   Variables of the environment, keyed by name.
+   *
+   * @return self
+   *   'local' or 'ci' outside hosting. On hosting, the role, or else the
+   *   hosting's own name.
+   */
+  public static function detect(array $variables): self {
+    $location = Location::detect($variables);
+
+    if (!$location->isHosting()) {
+      return new self($location->value);
+    }
+
+    if ($location === Location::Production) {
+      return new self('prod');
+    }
+
+    $name = self::findHostingName($variables);
+
+    foreach (self::ROLES as $role) {
+      if ($name !== '' && NamePatterns::matches($variables[self::getVariable($role)] ?? '', $name)) {
+        return new self($role);
+      }
+    }
+
+    // Acquia calls its Stage environment 'test'.
+    if (($variables['AH_SITE_ENVIRONMENT'] ?? '') === 'test') {
+      return new self('stage');
+    }
+
+    return new self($name === '' ? $location->value : $name);
+  }
+
+  /**
+   * Finds the name that the hosting gives to an environment.
+   *
+   * @param array<string, string> $variables
+   *   Variables of the environment, keyed by name.
+   *
+   * @return string
+   *   The environment on Acquia or the branch on Lagoon. Empty if unknown.
+   */
+  public static function findHostingName(array $variables): string {
+    $name = $variables['AH_SITE_ENVIRONMENT'] ?? '';
+
+    return $name !== '' ? $name : $variables['LAGOON_GIT_BRANCH'] ?? '';
   }
 
   /**

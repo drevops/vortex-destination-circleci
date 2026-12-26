@@ -855,6 +855,53 @@ abstract class VortexCommand extends Command {
   }
 
   /**
+   * Gets the command that runs Drush where the site is.
+   *
+   * @param string ...$arguments
+   *   The Drush command and its arguments.
+   *
+   * @return list<string>
+   *   The command. It has to run with the variables in use as its environment.
+   */
+  protected function getDrushCommand(string ...$arguments): array {
+    return $this->container->wrap(['./vendor/bin/drush', '-y', ...array_values($arguments)]);
+  }
+
+  /**
+   * Runs a program and hands over its standard output as it arrives.
+   *
+   * The data is not kept in memory or printed. The error output is printed.
+   *
+   * @param list<string> $command_line
+   *   The program and its arguments.
+   * @param array<string, string> $env
+   *   The environment variables.
+   * @param \Closure $receive
+   *   Receives each part of the standard output. An exception it throws stops
+   *   the program.
+   *
+   * @return \Symfony\Component\Process\Process
+   *   The finished process.
+   */
+  protected function streamProcess(array $command_line, array $env, \Closure $receive): Process {
+    $process = new Process($command_line, env: $env, timeout: NULL);
+    // Process saves the output that it keeps to a temporary file.
+    $process->disableOutput();
+
+    $process->run(function (string $type, string $data) use ($receive): void {
+      if ($type === Process::OUT) {
+        $receive($data);
+
+        return;
+      }
+
+      $this->output->write($data, FALSE, OutputInterface::OUTPUT_RAW);
+    });
+
+    return $process;
+  }
+
+  /**
    * Runs a program and prints its output as it arrives.
    *
    * @param list<string> $command_line

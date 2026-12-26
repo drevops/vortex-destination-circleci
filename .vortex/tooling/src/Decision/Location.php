@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Decision;
 
+use DrevOps\VortexTooling\EnvironmentName;
 use DrevOps\VortexTooling\NamePatterns;
 
 /**
@@ -47,7 +48,7 @@ enum Location: string {
       return self::Production;
     }
 
-    $name = $acquia_name !== '' ? $acquia_name : $variables['LAGOON_GIT_BRANCH'] ?? '';
+    $name = EnvironmentName::findHostingName($variables);
 
     return $name !== '' && NamePatterns::matches($variables['VORTEX_ENVIRONMENT_PROD'] ?? '', $name) ? self::Production : self::Hosting;
   }

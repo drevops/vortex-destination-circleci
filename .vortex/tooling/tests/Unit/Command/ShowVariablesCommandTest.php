@@ -31,9 +31,13 @@ class ShowVariablesCommandTest extends CommandTestCase {
 
     $this->assertSame([
       'VORTEX_CORRECTION_DELAY' => ['default', '3'],
+      'VORTEX_DB_EXPORT_KEEP_DAYS' => ['default', '(empty)'],
+      'VORTEX_DB_EXPORT_SANITIZE' => ['default', '1'],
+      'VORTEX_DB_EXPORT_STRUCTURE_TABLES' => ['default', 'cache*'],
       'VORTEX_DB_PULL_FROM' => ['-', '(not set)'],
       'VORTEX_DB_PULL_MAX_AGE_HOURS' => ['default', '(empty)'],
       'VORTEX_DB_PULL_SANITIZE' => ['default', '1'],
+      'VORTEX_DB_STORAGE' => ['default', 'dump'],
       'VORTEX_EXAMPLE_MAX_AGE' => ['default', '24'],
       'VORTEX_EXAMPLE_OVERRIDE' => ['default', '0'],
       'VORTEX_EXAMPLE_PIN' => ['default', '[redacted]'],
@@ -41,6 +45,8 @@ class ShowVariablesCommandTest extends CommandTestCase {
       'VORTEX_EXAMPLE_REGION' => ['shell', 'set-region'],
       'VORTEX_EXAMPLE_RETRIES' => ['default', '3'],
       'VORTEX_EXAMPLE_TABLES' => ['default', 'cache,sessions'],
+      'VORTEX_SANITIZER_PATH' => ['default', '.artifacts/tmp'],
+      'VORTEX_SANITIZER_VERSION' => ['default', '0.1.0'],
       'VORTEX_SCRIPTS_DIR' => ['default', './scripts/vortex'],
       'VORTEX_TEST_A' => ['.env', 'a-env'],
       'VORTEX_TEST_B' => ['.env.local', 'b-local'],

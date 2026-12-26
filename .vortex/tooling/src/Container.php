@@ -80,6 +80,21 @@ class Container {
   }
 
   /**
+   * Gets the command that copies a file into the container.
+   *
+   * @param string $path
+   *   The path on the host. A link is followed.
+   * @param string $target
+   *   The absolute path in the container.
+   *
+   * @return list<string>
+   *   The command. It has to run with the variables in use as its environment.
+   */
+  public function getCopyCommand(string $path, string $target): array {
+    return ['docker', 'compose', 'cp', '-L', $path, self::SERVICE . ':' . $target];
+  }
+
+  /**
    * Finds the variables that the container receives from the host.
    *
    * @return list<string>

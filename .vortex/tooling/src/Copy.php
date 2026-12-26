@@ -206,6 +206,35 @@ class Copy implements \Stringable {
   }
 
   /**
+   * Finds the sanitized exports that are old enough to remove.
+   *
+   * @param string $dir
+   *   The directory with the copies.
+   * @param \DrevOps\VortexTooling\Dataset $dataset
+   *   The dataset.
+   * @param \DateTimeInterface $before
+   *   The time that the names of the exports have to be earlier than.
+   *
+   * @return list<self>
+   *   The copies. Never the newest sanitized export, a raw or a pulled copy.
+   */
+  public static function findOldExports(string $dir, Dataset $dataset, \DateTimeInterface $before): array {
+    $names = array_keys(array_filter(self::readDir($dir, $dataset), static fn(int $date, string $name): bool => self::isExport($name, $date), ARRAY_FILTER_USE_BOTH));
+    $newest = (string) self::findNewest($names, $dataset, TRUE);
+    $old = [];
+
+    foreach ($names as $name) {
+      $copy = self::parse($name);
+
+      if ($copy?->sanitized && $name !== $newest && $copy->time < $before) {
+        $old[] = $copy;
+      }
+    }
+
+    return $old;
+  }
+
+  /**
    * Gets the directory that keeps the copies.
    *
    * @param \DrevOps\VortexTooling\Variables $variables
@@ -257,7 +286,7 @@ class Copy implements \Stringable {
    * @return bool
    *   TRUE if it was exported here, FALSE if it was pulled.
    */
-  protected static function isExport(string $name, int $date): bool {
+  public static function isExport(string $name, int $date): bool {
     return self::parse($name)?->time->getTimestamp() === $date;
   }
 
