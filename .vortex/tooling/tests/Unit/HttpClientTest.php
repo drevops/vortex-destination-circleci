@@ -93,7 +93,7 @@ class HttpClientTest extends UnitTestCase {
     $response = (new HttpClient())->fetch(self::$url . '/file?a=b');
 
     $this->assertTrue($response->isOk());
-    $this->assertSame(['method' => 'GET', 'uri' => '/file?a=b', 'type' => NULL, 'key' => NULL, 'body' => ''], $response->decode());
+    $this->assertSame(['method' => 'GET', 'uri' => '/file?a=b', 'type' => NULL, 'key' => NULL, 'agent' => 'vortex', 'body' => ''], $response->decode());
   }
 
   public function testFetchFollowsOnlyHttps(): void {

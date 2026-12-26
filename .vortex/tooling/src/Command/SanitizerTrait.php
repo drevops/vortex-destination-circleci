@@ -6,12 +6,13 @@ namespace DrevOps\VortexTooling\Command;
 
 use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Tool;
-use DrevOps\VortexTooling\ToolDownloader;
 
 /**
  * Finds the 'sanitizer' executable for a command.
  */
 trait SanitizerTrait {
+
+  use ToolDownloaderTrait;
 
   #[Setting('VORTEX_SANITIZER_VERSION', 'Version of sanitizer to download when it is not installed')]
   protected string $sanitizerVersion = '0.1.0';
@@ -36,16 +37,6 @@ trait SanitizerTrait {
       $this->sanitizerPath,
       'VORTEX_SANITIZER_PATH',
     ));
-  }
-
-  /**
-   * Creates the downloader.
-   *
-   * @return \DrevOps\VortexTooling\ToolDownloader
-   *   The downloader.
-   */
-  protected function createToolDownloader(): ToolDownloader {
-    return new ToolDownloader($this->output);
   }
 
 }

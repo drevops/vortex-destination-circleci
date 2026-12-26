@@ -129,6 +129,44 @@ class ToolDownloaderTest extends UnitTestCase {
     ];
   }
 
+  #[DataProvider('dataProviderDownloadFromGithubRelease')]
+  public function testDownloadFromGithubRelease(array $release, bool $is_found): void {
+    $downloader = $this->createDownloader(new HttpResponse(200, (string) json_encode($release)), new HttpResponse(200, self::BINARY));
+
+    if (!$is_found) {
+      $this->expectException(\RuntimeException::class);
+      $this->expectExceptionMessage('has no checksum of "example.phar"');
+    }
+
+    $this->assertStringEqualsFile($downloader->find($this->createTool()), self::BINARY);
+  }
+
+  public static function dataProviderDownloadFromGithubRelease(): array {
+    $digest = 'sha256:' . hash('sha256', self::BINARY);
+
+    return [
+      'digest' => [['assets' => [['name' => 'other.phar', 'digest' => NULL], ['name' => 'example.phar', 'digest' => $digest]]], TRUE],
+      'no digest' => [['assets' => [['name' => 'example.phar', 'digest' => NULL], ['name' => 'other.phar', 'digest' => $digest]]], FALSE],
+      'other algorithm' => [['assets' => [['name' => 'example.phar', 'digest' => 'sha512:' . hash('sha512', '')]]], FALSE],
+      'no assets' => [['message' => 'Not Found'], FALSE],
+    ];
+  }
+
+  public function testKnownChecksum(): void {
+    $checksum = hash('sha256', self::BINARY);
+    $path = $this->createDownloader(new HttpResponse(200, self::BINARY))->find(new Tool('example', '1.2.3', 'https://example.com/example.phar', 'https://example.com/sums.txt', self::$tmp . '/cache', 'VORTEX_EXAMPLE_PATH', $checksum));
+
+    $this->assertStringEqualsFile($path, self::BINARY);
+    $this->assertSame(['https://example.com/example.phar'], array_column($this->http->requests, 'url'));
+  }
+
+  public function testWrongKnownChecksum(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('The checksum of "https://example.com/example.phar" does not match the expected one. The download was discarded.');
+
+    $this->createDownloader(new HttpResponse(200, 'changed'))->find(new Tool('example', '1.2.3', 'https://example.com/example.phar', 'https://example.com/sums.txt', self::$tmp . '/cache', 'VORTEX_EXAMPLE_PATH', hash('sha256', self::BINARY)));
+  }
+
   #[DataProvider('dataProviderDirectoryNotWritable')]
   public function testDirectoryNotWritable(string $directory): void {
     file_put_contents(self::$tmp . '/file', '');

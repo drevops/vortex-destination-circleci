@@ -28,5 +28,6 @@ print json_encode([
   'uri' => $server['REQUEST_URI'],
   'type' => $server['CONTENT_TYPE'] ?? NULL,
   'key' => $server['HTTP_API_KEY'] ?? NULL,
+  'agent' => $server['HTTP_USER_AGENT'] ?? NULL,
   'body' => file_get_contents('php://input'),
 ]);

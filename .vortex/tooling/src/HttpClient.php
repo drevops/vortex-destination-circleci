@@ -75,6 +75,8 @@ class HttpClient {
       CURLOPT_MAXREDIRS => 5,
       CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
       CURLOPT_TIMEOUT => self::FETCH_TIMEOUT,
+      // GitHub's API refuses a request without a user agent.
+      CURLOPT_USERAGENT => 'vortex',
     ]);
   }
 

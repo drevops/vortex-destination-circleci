@@ -214,6 +214,41 @@ executable, or downloads a release and verifies its SHA-256 checksum. A
 command that needs `sanitizer` uses `SanitizerTrait`, which declares the
 settings and returns the path from `findSanitizer()`.
 
+To reach Lagoon or Acquia, run the hosting's CLI through `LagoonCliTrait`
+or `AcquiaCliTrait`. The trait declares the settings, and
+`createLagoonCli()` or `createAcquiaCli()` returns an object that logs in on
+its first run. The following example dumps a database on Lagoon:
+
+```php
+$cli = $this->createLagoonCli();
+$cli->waitForTask($cli->startTask('drush-sqldump', 'main'));
+```
+
+- `run()` returns the decoded JSON response of any command of the CLI.
+- `startTask()` returns the ID of the task it started.
+- `waitForTask()` checks the task every 10 seconds. It throws an exception
+  when the task fails or takes longer than the limit.
+- `AcquiaCli::createBackup()` creates a database backup, waits for it, and
+  returns its ID.
+
+The login is in a temporary directory that's removed with the object, so
+keep 1 object for all the runs of a command.
+
+When you change the default version of the Acquia CLI, add the SHA-256
+checksum of its `acli.phar` to `AcquiaCli::CHECKSUMS`. GitHub shows it next
+to the file on the release page.
+
+To try a change against real hosting, run the playground script. With only
+the hosting's name, it checks the login:
+
+```shell
+VORTEX_HOSTING_LAGOON_PROJECT=PROJECT \
+  .vortex/tooling/playground/hosting-cli.php lagoon
+```
+
+Replace `PROJECT` with the name of your Lagoon project. The header of the
+script lists the settings and the arguments that start a real task.
+
 The application uses the project's own version of Symfony Console, so CI
 runs the `cli` group with the lowest and the latest version that the
 package allows.

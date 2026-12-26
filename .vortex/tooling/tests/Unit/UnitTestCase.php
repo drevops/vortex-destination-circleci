@@ -25,10 +25,16 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
    */
   protected string $originalPath;
 
+  /**
+   * Home directory to return to after a test.
+   */
+  protected ?string $originalHome;
+
   protected function setUp(): void {
     parent::setUp();
 
     $this->originalPath = (string) getenv('PATH');
+    $this->originalHome = getenv('HOME') ?: NULL;
 
     // Unset environment variables that may leak from the host and interfere
     // with tests via fallback chains in getenv_required()/getenv_default().
@@ -48,6 +54,7 @@ abstract class UnitTestCase extends UpstreamUnitTestCase {
     self::envReset();
     // The reset removes a changed variable instead of restoring it.
     putenv('PATH=' . $this->originalPath);
+    putenv($this->originalHome === NULL ? 'HOME' : 'HOME=' . $this->originalHome);
 
     $this->mockTearDown();
 

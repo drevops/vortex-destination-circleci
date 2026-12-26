@@ -78,13 +78,16 @@ None stated by the owners.
 
 ### S1 `vortex` application
 
-- paths: `.vortex/tooling/src/vortex`, `.vortex/tooling/src/*.php`, `.vortex/tooling/src/Command/**`, `.vortex/tooling/src/Decision/**`, `.vortex/tooling/src/Notify/**`
+- paths: `.vortex/tooling/src/vortex`, `.vortex/tooling/src/*.php`, `.vortex/tooling/src/Command/**`, `.vortex/tooling/src/Decision/**`, `.vortex/tooling/src/HostingCli/**`, `.vortex/tooling/src/Notify/**`
 - reached by: P3, P4, P5
 - input: command line options, the shell environment, `.env.local` and `.env`.
   The `VORTEX_<dataset>_ORIGIN` and `VORTEX_<dataset>_DEPOT` variables, with or
   without a number, choose where data is pulled from and pushed to.
-  Tools that are not installed, such as `sanitizer`, are downloaded from their
-  GitHub releases.
+  Tools that are not installed, such as `sanitizer`, `lagoon` and `acli`, are
+  downloaded from their GitHub releases. GitHub's API supplies the checksum of
+  an `acli` version that `AcquiaCli::CHECKSUMS` does not list. The responses of
+  `lagoon` come from the Lagoon SSH host and GraphQL endpoint, and the ones of
+  `acli` from the Acquia Cloud API.
   `Places::findSharedLocations()` finds a depot at the location of another
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
@@ -122,8 +125,9 @@ None stated by the owners.
     which `drush()` and `runScript()` use, and `.vortex/tooling/src/Container.php`
     `Container::wrap()`, which enters the `cli` container from the host.
   - I23 A downloaded tool is saved under its final name only after its SHA-256
-    checksum matches the one that its release publishes. This does not detect a
-    release whose file and checksum were both replaced. Enforced:
+    checksum matches the one that its release publishes, or the one in
+    `AcquiaCli::CHECKSUMS`. A published checksum does not detect a release whose
+    file and checksum were both replaced. Enforced:
     `.vortex/tooling/src/ToolDownloader.php` `ToolDownloader::download()`.
   - I17 A file with any other name than a copy's counts as raw, and a file gets a
     copy's name only when it is complete. The `sanitized` mark is a claim in the
@@ -163,6 +167,17 @@ None stated by the owners.
     no effect in the committed `.env`. Enforced:
     `.vortex/tooling/src/Command/CustomizerCommand.php`
     `CustomizerCommand::download()` and `CustomizerCommand::startup()`.
+  - I26 The login of `lagoon` and `acli` is written only to a directory with a
+    random name that its owner alone can read, and is removed with the object.
+    A killed process leaves it behind. The person's own configuration is not
+    used, and variables that would replace the Acquia key or its host are
+    unset. `lagoon` trusts the key of an SSH host that is not in
+    `~/.ssh/known_hosts` and saves it there, creating the file if needed.
+    Nothing pins the key. Enforced: `.vortex/tooling/src/TemporaryDirectory.php`
+    `TemporaryDirectory`, `.vortex/tooling/src/HostingCli/LagoonCli.php`
+    `LagoonCli::getGlobalArguments()`, and
+    `.vortex/tooling/src/HostingCli/AcquiaCli.php`
+    `AcquiaCli::getEnvironment()`.
 - sinks: the downloaded customizer, which runs with every variable, Drush
   commands, the project's scripts, which run with Bash or PHP and get every
   variable, credentials included, HTTP requests with credentials, FTP

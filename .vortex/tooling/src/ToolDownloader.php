@@ -66,11 +66,11 @@ class ToolDownloader {
 
     $this->output->writeln(sprintf('Downloading %s %s to "%s".', $tool->command, $tool->version, OutputFormatter::escape($path)));
 
-    $expected = $this->fetchChecksum($tool);
+    $expected = $tool->checksum ?? $this->fetchChecksum($tool);
     $contents = $this->fetch($tool->url);
 
     if (!hash_equals($expected, hash('sha256', $contents))) {
-      throw new \RuntimeException(sprintf('The checksum of "%s" does not match the one in "%s". The download was discarded.', $tool->url, $tool->checksumsUrl));
+      throw new \RuntimeException(sprintf('The checksum of "%s" does not match the %s. The download was discarded.', $tool->url, $tool->checksum === NULL ? sprintf('one in "%s"', $tool->checksumsUrl) : 'expected one'));
     }
 
     // Another process can download the same tool at the same time.
@@ -104,12 +104,39 @@ class ToolDownloader {
   protected function fetchChecksum(Tool $tool): string {
     $checksums = $this->fetch($tool->checksumsUrl);
     $name = basename($tool->url);
+    $release = json_decode($checksums, TRUE);
+
+    if (is_array($release)) {
+      $checksums = $this->formatDigests($release);
+    }
 
     if (preg_match('/^([0-9a-f]{64}) [ *]' . preg_quote($name, '/') . '\r?$/mi', $checksums, $matches) !== 1) {
       throw new \RuntimeException(sprintf('"%s" has no checksum of "%s".', $tool->checksumsUrl, $name));
     }
 
     return strtolower($matches[1]);
+  }
+
+  /**
+   * Formats the digests of a GitHub release as a list of checksums.
+   *
+   * @param array<mixed> $release
+   *   The release, as GitHub's API describes it.
+   *
+   * @return string
+   *   The list, in the format of 'sha256sum'.
+   */
+  protected function formatDigests(array $release): string {
+    $assets = is_array($release['assets'] ?? NULL) ? $release['assets'] : [];
+    $lines = [];
+
+    foreach (array_column($assets, 'digest', 'name') as $name => $digest) {
+      if (is_string($digest) && str_starts_with($digest, 'sha256:')) {
+        $lines[] = substr($digest, strlen('sha256:')) . '  ' . $name;
+      }
+    }
+
+    return implode("\n", $lines);
   }
 
   /**
