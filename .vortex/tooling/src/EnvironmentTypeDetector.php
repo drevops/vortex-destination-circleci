@@ -53,12 +53,14 @@ class EnvironmentTypeDetector {
    * Gets the path of the file that applies the project's own names.
    *
    * @return string
-   *   The path.
+   *   The path, or an empty string if the project has no such file.
    */
   protected function getSettingsFile(): string {
     $webroot = $this->variables->get('WEBROOT')->value ?? '';
 
-    return sprintf('%s/%s/sites/default/includes/settings.environment.php', $this->dir, $webroot === '' ? 'web' : $webroot);
+    $file = sprintf('%s/%s/sites/default/includes/settings.environment.php', $this->dir, $webroot === '' ? 'web' : $webroot);
+
+    return is_file($file) ? $file : '';
   }
 
   /**

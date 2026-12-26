@@ -5,7 +5,7 @@
  * Prints the environment type that the variables of this process describe.
  *
  * Arguments: the path of Composer's autoloader, and the path of the project's
- * 'settings.environment.php', which does not have to exist.
+ * 'settings.environment.php', or an empty string if it has none.
  *
  * @see \DrevOps\VortexTooling\EnvironmentTypeDetector
  */
@@ -23,7 +23,7 @@ use DrevOps\EnvironmentDetector\Environment;
   // Only the type is printed, whatever the project's file prints.
   ob_start();
 
-  if (is_file($settings_file)) {
+  if ($settings_file !== '') {
     require $settings_file;
   }
 
