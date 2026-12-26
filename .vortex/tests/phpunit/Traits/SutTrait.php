@@ -176,27 +176,49 @@ trait SutTrait {
     $source = is_dir($sut_source) ? $sut_source : $repo_source;
 
     if (is_dir($source)) {
-      File::copy($source, $target);
-      $this->linkToolingBinaries($sut_root, $target);
-
       // The bootstrap script takes a missing autoloader for an unfinished
       // installation and tries to resolve the package from packagist.
-      $autoloader = $sut_root . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php';
-      if (!file_exists($autoloader)) {
-        File::dump($autoloader, "<?php\n");
+      if (!file_exists($sut_root . DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR . 'autoload.php')) {
+        $this->installToolingLibraries($source, $sut_root);
       }
+
+      File::copy($source, $target);
+      $this->linkToolingBinaries($sut_root, $target);
     }
   }
 
   /**
-   * Install the libraries of the tooling package copied into the SUT.
+   * Install the tooling's libraries and an autoloader into 'vendor/'.
    *
-   * The 'vortex' application needs them, unlike the 'vortex-*' scripts.
+   * The result is the same as from 'scripts/vortex-tooling.sh', which cannot
+   * find the package before it is published.
+   *
+   * @todo Remove once drevops/vortex-tooling is published to packagist.
    */
-  protected function installToolingLibraries(): void {
-    $vendor = static::locationsSut() . '/vendor';
-    $this->cmd('composer --working-dir=' . escapeshellarg($vendor . '/drevops/vortex-tooling') . ' install --no-dev --no-interaction --no-progress', tio: 300, ito: 300);
-    File::dump($vendor . '/autoload.php', "<?php\n\nreturn require __DIR__ . '/drevops/vortex-tooling/vendor/autoload.php';\n");
+  protected function installToolingLibraries(string $source, string $sut_root): void {
+    $project = static::$tmp . DIRECTORY_SEPARATOR . 'tooling-libraries';
+    File::remove($project);
+
+    File::dump($project . DIRECTORY_SEPARATOR . 'composer.json', json_encode([
+      'repositories' => [
+        [
+          'type' => 'path',
+          'url' => $source,
+          'options' => [
+            'symlink' => FALSE,
+            'versions' => ['drevops/vortex-tooling' => '2.0.0-alpha1'],
+          ],
+        ],
+      ],
+      'require' => ['drevops/vortex-tooling' => '2.0.0-alpha1'],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+
+    $this->cmd('composer --working-dir=' . escapeshellarg($project) . ' install --no-dev --no-interaction --no-progress', txt: 'Install the libraries of the Vortex tooling', tio: 300, ito: 300);
+
+    // Without this file 'composer install' replaces every copied package.
+    File::remove($project . '/vendor/composer/installed.json');
+    File::copy($project . '/vendor', $sut_root . DIRECTORY_SEPARATOR . 'vendor');
+    File::remove($project);
   }
 
   /**

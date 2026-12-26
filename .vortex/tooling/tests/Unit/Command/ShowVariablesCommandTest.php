@@ -113,7 +113,7 @@ class ShowVariablesCommandTest extends CommandTestCase {
     $rows = [];
 
     foreach ($matches as $match) {
-      if ($only_set && preg_match('/^VORTEX_(NOTIFY|CUSTOMIZER|SETUP)_/', $match[1]) === 1 && in_array($match[2], ['default', '-'], TRUE)) {
+      if ($only_set && preg_match('/^VORTEX_(CHECK_LOCAL|CUSTOMIZER|NOTIFY|SETUP|SSH)_/', $match[1]) === 1 && in_array($match[2], ['default', '-'], TRUE)) {
         continue;
       }
 

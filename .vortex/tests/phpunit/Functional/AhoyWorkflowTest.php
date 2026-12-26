@@ -426,7 +426,6 @@ class AhoyWorkflowTest extends FunctionalTestCase {
 
     $this->logSubstep('Simulate dependencies installation');
     $this->createInstalledDependenciesStub();
-    $this->installToolingLibraries();
 
     // Simulate an upgrade from an older Vortex version that shipped scripts
     // at 'scripts/vortex/' before they were extracted into the
@@ -514,7 +513,6 @@ class AhoyWorkflowTest extends FunctionalTestCase {
 
     $this->logSubstep('Simulate dependencies installation');
     $this->createInstalledDependenciesStub();
-    $this->installToolingLibraries();
     $this->gitCommitAll(static::$sut, 'Added SUT dependencies');
 
     $this->logSubstep('Adding new commits to Vortex');

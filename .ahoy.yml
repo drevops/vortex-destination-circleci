@@ -400,7 +400,7 @@ commands:
     usage: Find problems with current project setup.
     aliases: [diagnose, health]
     cmd: |
-      ./vendor/bin/vortex-doctor "$@"
+      ./vendor/bin/vortex check local "$@"
 
   ssh-known-hosts:
     usage: Print the SSH host keys to set as VORTEX_SSH_KNOWN_HOSTS in CI. Pass extra hosts as host[:port].
@@ -446,11 +446,11 @@ commands:
       fi
     hide: true
 
-  # Internal utility command to run the Doctor pre-flight checks before the
+  # Internal utility command to run the pre-flight checks before the
   # containers start. Skipped while the tooling is not installed, for example
   # right after a reset.
   preflight:
-    cmd: if [ -f ./vendor/bin/vortex-doctor ]; then ./vendor/bin/vortex-doctor preflight; fi
+    cmd: if [ -f ./vendor/bin/vortex ]; then ./vendor/bin/vortex check local --preflight; fi
     hide: true
 
 # Override entrypoint to alter default behavior of Ahoy.

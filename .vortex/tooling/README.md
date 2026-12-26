@@ -34,6 +34,7 @@ libraries it uses. Run it from your project's root directory:
 
 ```bash
 vendor/bin/vortex list                 # List the commands
+vendor/bin/vortex check local          # Check your machine and the local stack
 vendor/bin/vortex show variables       # Print every value and its source
 vendor/bin/vortex show steps show variables  # Print a command's steps
 vendor/bin/vortex help show variables  # Show a command's help
@@ -392,8 +393,8 @@ in-process:
 - `ssh-keygen`, `ssh-agent`, `ssh-add` - SSH key loading for deployments
   and database downloads.
 - `unzip` - only when fetching a database dump from a `.zip` URL.
-- `pygmy`, `ahoy`, `lsof` - local development stack checks in
-  `vortex-doctor` (`lsof` is used only for the port check on macOS).
+- `pygmy`, `ahoy`, `lsof`, `ssh` - local development stack checks in
+  `vortex check local` (`lsof` is used only for the port check on macOS).
 - Hosting provider CLIs (`lagoon`, `acli`) - downloaded automatically when
   not already installed on the host.
 

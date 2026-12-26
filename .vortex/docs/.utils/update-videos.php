@@ -128,7 +128,7 @@ const VIDEOS = [
     'typer' => TRUE,
   ],
   'doctor-info' => [
-    'command' => 'ahoy doctor info',
+    'command' => 'ahoy doctor --info',
     'speed' => 1.0,
     'cols' => 80,
     'poster_ms' => NULL,

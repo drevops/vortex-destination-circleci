@@ -63,7 +63,7 @@ aliases:
           # Report file location for artifact deployments.
           VORTEX_DEPLOY_ARTIFACT_LOG: /tmp/artifacts/deployment_log.txt
           # Check only minimal stack requirements.
-          VORTEX_DOCTOR_CHECK_MINIMAL: 1
+          VORTEX_CHECK_LOCAL_MINIMAL: 1
     # CI runner resource class.
     # https://circleci.com/docs/2.0/configuration-reference/#resource_class
     # Change to 'large' for faster builds.
