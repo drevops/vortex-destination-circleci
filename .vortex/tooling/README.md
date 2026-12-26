@@ -42,6 +42,7 @@ vendor/bin/vortex list environments    # Print the hosting's environments
 vendor/bin/vortex notify slack,email   # Tell people about a deployment
 vendor/bin/vortex pull db              # Bring a copy of the database here
 vendor/bin/vortex import db client.sql # Load a database dump
+vendor/bin/vortex export db            # Save the site's database as a copy
 vendor/bin/vortex setup                # Change how the project works
 vendor/bin/vortex upgrade --to=2.1.0   # Move to another version of Vortex
 ```
@@ -250,6 +251,42 @@ variables:
 |------|----------|-----------------------|
 | `load-db` | `VORTEX_STEP_FILE`: the path of the dump | The database has tables |
 | `remember-copy` | `VORTEX_STEP_COPY`: the name of the dump | `vortex_copy` has the name |
+
+### Export a database
+
+`vortex export db` saves the site's database as a copy, a dump file on the
+machine that runs the command. The copy is sanitized by default, and no real
+data is written to disk on the way.
+
+```bash
+vendor/bin/vortex export db                          # Sanitized copy
+vendor/bin/vortex export db --raw                    # Real data
+vendor/bin/vortex export db dump ./before.sql --raw  # Choose the file
+```
+
+The command names the copy after the environment, the kind of data and the
+time in UTC, such as `db.local.sanitized.20261225-020000.sql`. It saves the
+copy in `VORTEX_DB_DIR`. At the end, it prints the path of the copy and the
+command that restores it. An export that fails leaves no copy. Only the
+owner of the file can read a raw copy.
+
+| Option | Variable | What it does |
+|--------|----------|--------------|
+| `--sanitized`, `--raw` | `VORTEX_DB_EXPORT_SANITIZE` | Exports sanitized (`1`) or real data (`0`). The default is `1`. |
+| | `VORTEX_DB_EXPORT_STRUCTURE_TABLES` | Lists the tables to export without their data, separated with commas. The default is `cache*`. |
+| | `VORTEX_DB_EXPORT_KEEP_DAYS` | Removes sanitized exports older than this number of days after each export. Empty by default, to keep them all. |
+| | `VORTEX_DB_STORAGE` | Sets the form of the copy when you don't type one: `dump` or `image`. The default is `dump`. |
+
+The command can't export a database image yet. When `VORTEX_DB_STORAGE` is
+`image`, type `vortex export db dump`. On hosting, the command always exports
+a dump.
+
+`VORTEX_DB_EXPORT_KEEP_DAYS` always keeps the newest sanitized export. It
+never removes a raw export or a copy that you pulled.
+
+A script that replaces the `export-db` step has to write the dump to the path
+in `VORTEX_STEP_FILE`. That path is temporary. The command checks the dump
+and gives it its final name.
 
 ### Set up and upgrade a project
 

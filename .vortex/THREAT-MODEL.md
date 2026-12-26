@@ -98,7 +98,11 @@ None stated by the owners.
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
   of the notification services. `vortex pull db` reads the names and the files
-  in a depot on an FTP server or in an S3 bucket.
+  in a depot on an FTP server or in an S3 bucket. `vortex export db` reads the
+  site's database, and writes to any path that its caller names. Only the
+  owner can read a raw copy. A sanitized one gets the permissions of the
+  process's umask. On the host, `sanitizer` is copied into
+  the `cli` container and runs there with the variables the container receives.
   `vortex import db` sends a database dump to the database client.
   `check local` reads the output of local tools and `LOCALDEV_URL` from the CLI
   container.
@@ -131,9 +135,10 @@ None stated by the owners.
     declares `secret` is hidden by that value, not by its name.
   - I3 Child processes start from an argument list, without a shell. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::runProcess()`,
-    which `drush()` and `runScript()` use, and `.vortex/tooling/src/Container.php`
-    `Container::wrap()`, which enters the `cli` container from the host. The
-    exception is `.vortex/tooling/src/Command/ImportDbCommand.php`, whose 2
+    which `drush()` and `runScript()` use, `VortexCommand::streamProcess()`, and
+    `.vortex/tooling/src/Container.php` `Container::wrap()` and
+    `Container::getCopyCommand()`, which reach the `cli` container from the host.
+    The exception is `.vortex/tooling/src/Command/ImportDbCommand.php`, whose 2
     constant shell scripts run the client command line that Drush prints. They
     take options from constant lists, and no file name or setting. `check local`
     starts its processes in `.vortex/tooling/src/Command/CheckLocalCommand.php`
@@ -207,6 +212,14 @@ None stated by the owners.
     `EnvironmentTypeDetector::detect()`, and
     `.vortex/tooling/src/HostingCli/LagoonCli.php`
     `LagoonCli::listEnvironments()`.
+  - I28 `vortex export db` sanitizes unless `--raw` is given, or
+    `VORTEX_DB_EXPORT_SANITIZE` is `0` or empty outside the committed `.env`. A
+    sanitized export writes no raw data to disk, unless a project's script
+    replaces the step. A failed export, a script's included, leaves no copy,
+    and raw data never gets a `sanitized` name. Enforced:
+    `.vortex/tooling/src/Command/ExportDbCommand.php`
+    `ExportDbCommand::save()` and `ExportDbCommand::checkTarget()`, and
+    `.vortex/tooling/src/CopyWriter.php` `CopyWriter::saveExport()`.
 - sinks: the downloaded customizer, which runs with every variable, Docker and
   other local tools, an HTTP request to the local site, Drush
   commands, the project's scripts, which run with Bash or PHP and get every

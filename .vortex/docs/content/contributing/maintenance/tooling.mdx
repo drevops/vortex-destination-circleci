@@ -212,7 +212,9 @@ To run a tool that the project may not have, such as `sanitizer`, describe
 it as a `Tool` and call `ToolDownloader::find()`. It returns the installed
 executable, or downloads a release and verifies its SHA-256 checksum. A
 command that needs `sanitizer` uses `SanitizerTrait`, which declares the
-settings and returns the path from `findSanitizer()`.
+settings. Its `installSanitizer()` method returns the path to run through
+`$this->container->wrap()`. On the host, it first copies the executable into
+the `cli` container.
 
 To reach Lagoon or Acquia, run the hosting's CLI through `LagoonCliTrait`
 or `AcquiaCliTrait`. The trait declares the settings, and
@@ -271,7 +273,10 @@ to the site run in the container, through `docker compose exec`:
   An absolute path on the host doesn't exist in the container.
 - The container doesn't mount the project's files in CI, so a file that a
   tool writes there isn't on the host. To give a tool a file of the host,
-  open it and pass it to `runSiteProcess()` as the standard input.
+  open it and pass it to `runSiteProcess()` as the standard input. To save
+  what a tool makes, have it write to its standard output, and save that on
+  the host with `streamProcess()`. It passes the data on in parts, and never
+  prints it or keeps it in a temporary file.
 
 A command that uses database images sets
 `hasDocker: $this->container->hasDocker()` in its facts. Without Docker, the
@@ -470,6 +475,10 @@ names themselves. They use 3 classes in `src/`:
 An export's file date is the time in its name, and a pull sets the file date
 to the time of the pull. So write every copy with `saveExport()` or
 `savePulled()`, because the dates tell exports from pulled copies.
+To give a script that replaces the step the same protection, pass the
+`replace` argument of `Contract`, as `ExportDbCommand` does.
+`Copy::findOldExports()` uses the dates to remove old exports and keep
+pulled copies.
 
 ## Add a Drush listener
 
