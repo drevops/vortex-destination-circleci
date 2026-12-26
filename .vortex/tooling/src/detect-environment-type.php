@@ -15,7 +15,9 @@ declare(strict_types=1);
 use DrevOps\EnvironmentDetector\Environment;
 
 // The closure keeps the variables away from the project's file.
-(static function (string $autoloader, string $settings_file): void {
+(static function (): void {
+  [, $autoloader, $settings_file] = array_filter((array) $_SERVER['argv'], is_string(...));
+
   require $autoloader;
 
   // Only the type is printed, whatever the project's file prints.
@@ -29,4 +31,4 @@ use DrevOps\EnvironmentDetector\Environment;
   ob_end_clean();
 
   print getenv('ENVIRONMENT_TYPE');
-})((string) $argv[1], (string) $argv[2]);
+})();
