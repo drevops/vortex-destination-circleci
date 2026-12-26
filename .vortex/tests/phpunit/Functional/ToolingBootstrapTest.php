@@ -111,8 +111,8 @@ class ToolingBootstrapTest extends FunctionalTestCase {
 
     $this->cmd('./scripts/vortex-tooling.sh', '* Finished Vortex tooling installation', tio: 300, ito: 300);
 
-    $this->assertFileExists('vendor/bin/vortex');
     $this->assertFileExists('vendor/bin/vortex-doctor');
+    $this->assertFileDoesNotExist('vendor/bin/vortex', 'The project autoloader does not include the application.');
     $this->assertStringEqualsFile('vendor/autoload.php', "<?php // Project autoloader.\n");
     $this->assertStringEqualsFile('vendor/composer/installed.json', '{"packages": []}');
     $this->assertDirectoryDoesNotExist('vendor/symfony');

@@ -113,13 +113,14 @@ binaries are there from the first command.
 
 The package also contains the `vortex` command line application. The same
 script installs the libraries that the application needs, so it also works
-before `composer install`. With a `composer.lock`, they have the locked
-versions. Without one, the dependency policy in `composer.json` applies. A
-later `composer install` replaces everything that the script installed.
+before `composer install`. When `composer.lock` includes the package, the
+libraries have their locked versions. Otherwise, the dependency policy in
+`composer.json` applies. A later `composer install` replaces everything that
+the script installed.
 
 Run `vendor/bin/vortex list` to see the application's commands. For example,
-`vendor/bin/vortex show variables` prints every `VORTEX_*` value and where it
-came from, with secrets hidden.
+`vendor/bin/vortex show variables` prints every `VORTEX_*` value and where
+it came from, with secrets hidden.
 
 The package's GitHub repository is a read-only mirror of the
 [`.vortex/tooling/`](https://github.com/drevops/vortex/tree/main/.vortex/tooling)
