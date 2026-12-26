@@ -83,6 +83,8 @@ None stated by the owners.
 - input: command line options, the shell environment, `.env.local` and `.env`.
   The `VORTEX_<dataset>_ORIGIN` and `VORTEX_<dataset>_DEPOT` variables, with or
   without a number, choose where data is pulled from and pushed to.
+  Tools that are not installed, such as `sanitizer`, are downloaded from their
+  GitHub releases.
   `Places::findSharedLocations()` finds a depot at the location of another
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
@@ -109,6 +111,10 @@ None stated by the owners.
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::runProcess()`,
     which `drush()` and `runScript()` use, and `.vortex/tooling/src/Container.php`
     `Container::wrap()`, which enters the `cli` container from the host.
+  - I23 A downloaded tool is saved under its final name only after its SHA-256
+    checksum matches the one that its release publishes. This does not detect a
+    release whose file and checksum were both replaced. Enforced:
+    `.vortex/tooling/src/ToolDownloader.php` `ToolDownloader::download()`.
   - I17 A file with any other name than a copy's counts as raw, and a file gets a
     copy's name only when it is complete. The `sanitized` mark is a claim in the
     name, not proof. Enforced: `.vortex/tooling/src/Copy.php` `Copy::parse()`,
@@ -144,7 +150,7 @@ None stated by the owners.
 
 ### S2 Tooling scripts
 
-- paths: `.vortex/tooling/src/vortex-*`, `.vortex/tooling/src/helpers.php`, `.vortex/tooling/src/Drush/**`, `.vortex/tooling/vendored/**`, `drush/**`, `scripts/**`
+- paths: `sanitizer.yml`, `.vortex/tooling/src/vortex-*`, `.vortex/tooling/src/helpers.php`, `.vortex/tooling/src/Drush/**`, `.vortex/tooling/vendored/**`, `drush/**`, `scripts/**`
 - reached by: P3, P4, P5, P7
 - input: variables, database dumps, archives, API responses, downloaded binaries,
   the tooling and its libraries that `scripts/vortex-tooling.sh` installs into

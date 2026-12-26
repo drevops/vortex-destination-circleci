@@ -543,6 +543,7 @@ trait SutTrait {
     $this->assertFileExists('phpstan.neon');
     $this->assertFileDoesNotExist('phpstan-baseline.neon');
     $this->assertFileExists('phpunit.xml');
+    $this->assertFileExists('sanitizer.yml');
     $this->assertFileDoesNotExist('.gitattributes');
 
     // Documentation files.

@@ -97,6 +97,25 @@ depends on the change:
   every deployment replace Production's database. Set it on Production only
   when you want that.
 
+### How the application gets `sanitizer`
+
+Commands that sanitize data run
+[`sanitizer`](https://github.com/drevops/sanitizer), which needs PHP 8.4 or
+later. A command uses the `sanitizer` on your `PATH`. When there is none, it
+downloads a release from GitHub, verifies its SHA-256 checksum, and uses the
+same file on the next run. When the checksum is wrong, the command discards
+the download and stops.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VORTEX_SANITIZER_VERSION` | `0.1.0` | Version to download |
+| `VORTEX_SANITIZER_PATH` | `.artifacts/tmp` | Directory to download to |
+
+The directory has to be writable. Where the deployed code is read-only, as on
+Acquia, set `VORTEX_SANITIZER_PATH` to a writable directory in the
+environment's variables. Choose one that only the site's own user can write to,
+because the command runs the file it finds there.
+
 ### Settings that `.env` can't contain
 
 Every developer, CI, and every hosting environment shares `.env`. A command

@@ -40,6 +40,8 @@ return RectorConfig::configure()
     __DIR__ . '/src/Settings.php',
     __DIR__ . '/src/StartupCheck.php',
     __DIR__ . '/src/Step.php',
+    __DIR__ . '/src/Tool.php',
+    __DIR__ . '/src/ToolDownloader.php',
     __DIR__ . '/src/Variable.php',
     __DIR__ . '/src/Variables.php',
     __DIR__ . '/src/vortex',

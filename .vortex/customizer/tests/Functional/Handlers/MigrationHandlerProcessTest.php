@@ -32,6 +32,7 @@ class MigrationHandlerProcessTest extends AbstractHandlerProcessTestCase {
           $test->assertFileContainsString(static::$sut . '/web/sites/default/settings.php', 'settings.migration.php');
           $test->assertFileContainsString(static::$sut . '/.github/workflows/build-test-deploy.yml', 'Fetch migration DB');
           $test->assertFileContainsString(static::$sut . '/tests/phpunit/Drupal/SettingsTestCase.php', 'DATABASE2_');
+          $test->assertFileContainsString(static::$sut . '/sanitizer.yml', 'migration:');
       }),
     ];
     yield 'migration_enabled_circleci' => [
@@ -66,6 +67,7 @@ class MigrationHandlerProcessTest extends AbstractHandlerProcessTestCase {
           $test->assertFileNotContainsString(static::$sut . '/web/sites/default/settings.php', 'settings.migration.php');
           $test->assertFileNotContainsString(static::$sut . '/.github/workflows/build-test-deploy.yml', 'Fetch migration DB');
           $test->assertFileNotContainsString(static::$sut . '/tests/phpunit/Drupal/SettingsTestCase.php', 'DATABASE2_');
+          $test->assertFileNotContainsString(static::$sut . '/sanitizer.yml', 'migration');
       }),
     ];
     yield 'migration_disabled_circleci' => [

@@ -21,6 +21,7 @@
         "composer-runtime-api": "^2.2",
         "alexskrypnyk/prompty": "^1.6.2",
         "drevops/environment-detector": "~0.7.0",
+        "guzzlehttp/guzzle": "^7.15.2 || ^8.0.1",
         "symfony/console": "^7.4",
         "symfony/process": "^7.4.5"
     },
