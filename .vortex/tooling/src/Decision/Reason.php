@@ -67,7 +67,7 @@ enum Reason: string {
       self::OtherEnvironment => 'On Lagoon a branch is its own environment, so --to cannot name a different one.',
       self::PlaceNotNamed => "Use --from to name the place to replace Production's files from.",
       self::ProductionHasSite => 'Production has a site already, so --from cannot be used there.',
-      self::RunOnHost => 'Database images need Docker. Run the command on the host.',
+      self::RunOnHost => 'Database images need Docker, which is not available here.',
       self::SanitizeNeedsDocker => 'Sanitizing a database from an origin needs Docker. Use --raw to get the real data.',
       self::UseProvision => "Acquia copies a database by replacing the one that is there. Use 'vortex provision' with --from instead.",
       self::WrongForm => 'The copy has a different form from what the depot holds.',

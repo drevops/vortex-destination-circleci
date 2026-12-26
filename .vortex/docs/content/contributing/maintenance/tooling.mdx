@@ -212,6 +212,29 @@ The application uses the project's own version of Symfony Console, so CI
 runs the `cli` group with the lowest and the latest version that the
 package allows.
 
+### The host and the container
+
+A command can start on the host, inside the `cli` container, or on hosting.
+All its stages run where it starts. On the host, only the tools that belong
+to the site run in the container, through `docker compose exec`:
+
+- `$this->drush()` enters the container by itself. For another tool, pass
+  its command to `$this->container->wrap()` and run the result with
+  `$this->variables->all()` as the environment. Inside the container and on
+  hosting, `wrap()` returns the command unchanged.
+- The tool gets the host's values: every variable in `.env` and
+  `.env.local`, and the shell's `VORTEX_*`, `DRUPAL_*`, `ENVIRONMENT_*`,
+  and `LOCALDEV_URL`. The `DATABASE_*` connection values stay the
+  container's own.
+- Use paths relative to the project's root directory in a tool's arguments.
+  An absolute path on the host doesn't exist in the container.
+- The container doesn't mount the project's files in CI, so a file that a
+  tool writes there isn't on the host.
+
+A command that uses database images sets
+`hasDocker: $this->container->hasDocker()` in its facts. Without Docker, the
+decision refuses it, and the message prints the command to run on the host.
+
 ### Decision and approval
 
 `Decider::decide()` decides about every command. It takes a `Facts` object

@@ -77,6 +77,45 @@ trait SubtestDockerComposeTrait {
     $this->logStepFinish();
   }
 
+  protected function subtestDockerComposeVortexDrush(): void {
+    $this->logStepStart();
+
+    File::dump('run-drush.php', <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+use DrevOps\VortexTooling\Application;
+use DrevOps\VortexTooling\Command\VortexCommand;
+
+require_once getcwd() . '/vendor/autoload.php';
+
+$command = new class('example') extends VortexCommand {
+
+  protected function handle(): void {
+    $this->step('run-drush', 'Run Drush', function (): void {
+      $this->drush('php:eval', 'echo json_encode([getenv("DRUPAL_EXAMPLE"), getenv("DATABASE_HOST"), \Drupal::config("system.site")->get("name")]) . PHP_EOL;');
+    });
+  }
+
+};
+
+$application = new Application();
+$application->addCommands([$command]);
+$application->run();
+
+PHP);
+    $this->syncToContainer('run-drush.php');
+
+    $host = $this->cmd('php run-drush.php example', '* ["from-host","database","', env: ['DRUPAL_EXAMPLE' => 'from-host', 'DATABASE_HOST' => 'localhost'], txt: 'Command started on the host should run Drush in the container')->getOutput();
+    $container = $this->cmd('docker compose exec -T -e DRUPAL_EXAMPLE=from-host cli php run-drush.php example', txt: 'Command started in the container should run Drush in place')->getOutput();
+    $this->assertSame($host, $container, 'The result should be the same from the host and from the container');
+
+    File::remove('run-drush.php');
+
+    $this->logStepFinish();
+  }
+
   protected function subtestDockerComposeDotEnv(): void {
     $this->logStepStart();
 
