@@ -163,11 +163,42 @@ class ExampleCommand extends VortexCommand {
 
 1. Fill the settings, and report every problem at once.
 2. Call `collectFacts()`, and decide what happens to the command.
-3. Call `handle()`, and print the steps when any of them changes something.
+3. Call `handle()`, and print the steps when any of them changes something
+   or has a script of the project.
 4. Wait for the approval, and run the steps.
 
 Every command also accepts `--yes`, `-y`, `--dry-run`, and
 `--correction-delay`.
+
+### Step contracts
+
+A consumer project can replace any step with its own script, so a step's
+name is public. Renaming a step breaks the scripts of the projects that use
+it. The tooling's
+[README](https://github.com/drevops/vortex/blob/2.x/.vortex/tooling/README.md#change-a-commands-steps)
+documents the scripts for consumers.
+
+Give a step a `Contract` when its result can be checked:
+
+```php
+$this->step(
+  'download',
+  'Download the database',
+  fn() => $this->download($file),
+  changes: 'the dump',
+  contract: new Contract('the dump is in ' . $file, fn(): bool => is_file($file), ['VORTEX_STEP_FILE' => $file]),
+);
+```
+
+- The first argument says what must be true after the step. It completes the
+  error message and the output of `vortex show steps`.
+- The second argument returns `TRUE` when it's true. The command calls it
+  after the step's own code and after a script that replaces the step.
+- The third argument holds the variables that the step's scripts get. Use a
+  closure for a value that's known only when the step runs.
+
+`before` and `after` can't be the names of steps, because `before.sh` and
+`after.sh` run around the whole command.
 
 To add a command:
 

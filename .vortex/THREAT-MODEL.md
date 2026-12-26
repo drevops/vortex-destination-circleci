@@ -87,6 +87,13 @@ None stated by the owners.
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
   of the notification services.
+  The project's scripts, `scripts/vortex/<command>/*.sh` and `*.php`, run
+  before, after or instead of a step. P4 writes them. `VORTEX_SCRIPTS_DIR`
+  chooses their directory, and `StartupCheck::findRefused()` does not restrict
+  it, so whoever sets it chooses the code that runs.
+  A script can replace any step, a protective one included. Only a step with a
+  `Contract` is checked afterwards, in `VortexCommand::runStep()`, so a
+  protective step needs a contract that verifies its result.
 - invariants:
   - I1 A command stops when the committed `.env` holds an approval, a production
     source or a value that turns sanitization off. Enforced:
@@ -96,7 +103,8 @@ None stated by the owners.
     `.vortex/tooling/src/Setting.php` `Setting::isSecret()`. A setting that
     declares `secret` is hidden by that value, not by its name.
   - I3 Child processes start from an argument list, without a shell. Enforced:
-    `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::drush()`.
+    `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::runProcess()`,
+    which `drush()` and `runScript()` use.
   - I17 A file with any other name than a copy's counts as raw, and a file gets a
     copy's name only when it is complete. The `sanitized` mark is a claim in the
     name, not proof. Enforced: `.vortex/tooling/src/Copy.php` `Copy::parse()`,
@@ -117,8 +125,13 @@ None stated by the owners.
   - I21 A request with credentials reaches only the configured host, because
     redirects are not followed. Enforced: `.vortex/tooling/src/HttpClient.php`
     `HttpClient::request()`.
-- sinks: Drush commands, terminal and CI log output, HTTP requests with
-  credentials, email
+  - I22 The project's scripts run only after the decision and the approval, and
+    never get the approval of `--yes`. Enforced:
+    `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::execute()`
+    and `VortexCommand::runScript()`.
+- sinks: Drush commands, the project's scripts, which run with Bash or PHP and
+  get every variable, credentials included, terminal and CI log output, HTTP
+  requests with credentials, email
 
 ### S2 Tooling scripts
 
