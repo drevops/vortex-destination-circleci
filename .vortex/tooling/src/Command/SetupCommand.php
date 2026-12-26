@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling\Command;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use DrevOps\VortexTooling\Questions;
 use DrevOps\VortexTooling\Setting;
 use DrevOps\VortexTooling\Variables;
 use Symfony\Component\Console\Attribute\AsCommand;
-use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Asks how the project works, and changes its files to match the answers.
@@ -104,11 +104,7 @@ class SetupCommand extends CustomizerCommand {
       return FALSE;
     }
 
-    Prompty::configure(
-      ansi: $this->output->isDecorated(),
-      output: fn(string $chunk) => $this->output->write($chunk, FALSE, OutputInterface::OUTPUT_RAW),
-      interactive: TRUE,
-    );
+    Questions::drawOn($this->output);
 
     return Prompty::confirm('Pull the database and start the site?') === TRUE;
   }

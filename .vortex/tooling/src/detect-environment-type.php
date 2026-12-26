@@ -1,0 +1,32 @@
+<?php
+
+/**
+ * @file
+ * Prints the environment type that the variables of this process describe.
+ *
+ * Arguments: the path of Composer's autoloader, and the path of the project's
+ * 'settings.environment.php', which does not have to exist.
+ *
+ * @see \DrevOps\VortexTooling\EnvironmentTypeDetector
+ */
+
+declare(strict_types=1);
+
+use DrevOps\EnvironmentDetector\Environment;
+
+// The closure keeps the variables away from the project's file.
+(static function (string $autoloader, string $settings_file): void {
+  require $autoloader;
+
+  // Only the type is printed, whatever the project's file prints.
+  ob_start();
+
+  if (is_file($settings_file)) {
+    require $settings_file;
+  }
+
+  Environment::init(contextualize: FALSE);
+  ob_end_clean();
+
+  print getenv('ENVIRONMENT_TYPE');
+})((string) $argv[1], (string) $argv[2]);

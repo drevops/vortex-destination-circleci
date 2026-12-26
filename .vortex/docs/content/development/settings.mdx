@@ -343,6 +343,9 @@ The variables have no effect in local and CI environments. When several
 variables match, the first one in the table wins. When none match, the
 detector resolves the type.
 
+To see the type of every environment on your hosting, run
+`vendor/bin/vortex list environments`.
+
 The detector never returns `uat`, so only `VORTEX_ENVIRONMENT_UAT` sets it.
 Shipped module settings treat `uat` as a non-production environment and
 apply no config split to it. To change that, add a `uat` case to the module

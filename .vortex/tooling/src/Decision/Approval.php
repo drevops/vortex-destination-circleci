@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DrevOps\VortexTooling\Decision;
 
 use AlexSkrypnyk\Prompty\Prompty;
+use DrevOps\VortexTooling\Questions;
 use Symfony\Component\Console\Output\OutputInterface;
 
 /**
@@ -74,7 +75,7 @@ class Approval {
       return NULL;
     }
 
-    $this->configurePrompts();
+    Questions::drawOn($this->output);
 
     return Prompty::confirm('Continue?', default: FALSE) === TRUE ? NULL : 'Cancelled. Nothing was changed.';
   }
@@ -97,7 +98,7 @@ class Approval {
       return sprintf('A person has to approve this by typing "%s" in a terminal, and without --yes.', $environment);
     }
 
-    $this->configurePrompts();
+    Questions::drawOn($this->output);
 
     $answer = Prompty::text(
       sprintf('Type "%s" to continue', $environment),
@@ -106,17 +107,6 @@ class Approval {
     );
 
     return $answer === $environment ? NULL : 'Cancelled. Nothing was changed.';
-  }
-
-  /**
-   * Draws the questions on the command output.
-   */
-  protected function configurePrompts(): void {
-    Prompty::configure(
-      ansi: $this->output->isDecorated(),
-      output: fn(string $chunk) => $this->output->write($chunk, FALSE, OutputInterface::OUTPUT_RAW),
-      interactive: TRUE,
-    );
   }
 
   /**

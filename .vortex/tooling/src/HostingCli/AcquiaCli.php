@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\HostingCli;
 
+use DrevOps\VortexTooling\HostingEnvironment;
 use DrevOps\VortexTooling\Tool;
 use DrevOps\VortexTooling\ToolDownloader;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -106,6 +107,63 @@ class AcquiaCli extends HostingCli {
     $items = is_array($response['_embedded'] ?? NULL) ? $response['_embedded']['items'] ?? [] : $response;
 
     return is_array($items) ? array_values(array_filter($items, is_array(...))) : [];
+  }
+
+  /**
+   * Finds an application that the login can reach.
+   *
+   * @param string $name
+   *   Name, UUID or hosting ID of the application, such as 'prod:mysite', or
+   *   the hosting ID without its realm. Upper and lower case are the same.
+   *
+   * @return string
+   *   The UUID.
+   */
+  public function findApplication(string $name): string {
+    $labels = [];
+
+    foreach ($this->list('api:applications:list') as $application) {
+      $hosting = is_array($application['hosting'] ?? NULL) ? $application['hosting']['id'] ?? '' : '';
+      $hosting = is_string($hosting) ? $hosting : '';
+      $uuid = is_string($application['uuid'] ?? NULL) ? $application['uuid'] : '';
+      $label = is_string($application['name'] ?? NULL) ? $application['name'] : '';
+      $known = array_map(strtolower(...), [$uuid, $label, $hosting, (string) preg_replace('/^.*:/', '', $hosting)]);
+
+      if ($uuid !== '' && in_array(strtolower($name), $known, TRUE)) {
+        return $uuid;
+      }
+
+      $labels[] = sprintf('%s (%s)', $label, $hosting === '' ? $uuid : $hosting);
+    }
+
+    throw new \RuntimeException(sprintf('Acquia has no application "%s" that this login can reach. It can reach: %s.', $name, $labels === [] ? 'none' : implode(', ', $labels)));
+  }
+
+  /**
+   * Lists the environments of an application.
+   *
+   * @param string $application
+   *   The UUID of the application.
+   *
+   * @return list<\DrevOps\VortexTooling\HostingEnvironment>
+   *   The environments, without their types.
+   */
+  public function listEnvironments(string $application): array {
+    $environments = [];
+
+    foreach ($this->list('api:applications:environment-list', $application) as $item) {
+      $id = $item['id'] ?? NULL;
+      $name = $item['name'] ?? NULL;
+      $branch = is_array($item['vcs'] ?? NULL) ? $item['vcs']['path'] ?? '' : '';
+
+      if (!is_string($id) || !is_string($name)) {
+        throw new \RuntimeException(sprintf('Acquia did not give the ID and the name of every environment of the application "%s".', $application));
+      }
+
+      $environments[] = new HostingEnvironment($id, $name, is_string($branch) ? $branch : '', ['AH_SITE_ENVIRONMENT' => $name]);
+    }
+
+    return $environments;
   }
 
   /**

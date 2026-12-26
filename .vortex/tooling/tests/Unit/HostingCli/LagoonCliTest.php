@@ -137,6 +137,45 @@ class LagoonCliTest extends HostingCliTestCase {
     ];
   }
 
+  public function testListEnvironments(): void {
+    $this->createFakeCli('bin/lagoon', ['data' => [['id' => '1', 'name' => 'main', 'environmenttype' => 'production'], ['id' => '2', 'name' => 'pr-1', 'environmenttype' => 'development']]]);
+
+    $environments = $this->createCli()->listEnvironments();
+
+    $this->assertSame('list environments', $this->getCommands(2)[1]);
+    $this->assertSame(['main', 'pr-1'], array_column($environments, 'name'));
+    $this->assertSame(['main', 'pr-1'], array_column($environments, 'id'));
+    $this->assertSame(['main', 'pr-1'], array_column($environments, 'branch'));
+    $this->assertSame(['LAGOON_KUBERNETES' => 'lagoon', 'LAGOON_ENVIRONMENT_TYPE' => 'production', 'LAGOON_GIT_BRANCH' => 'main'], $environments[0]->variables);
+  }
+
+  public function testListEnvironmentsOfEmptyProject(): void {
+    $this->createFakeCli('bin/lagoon', ['data' => [[]]]);
+
+    $this->assertSame([], $this->createCli()->listEnvironments());
+  }
+
+  #[DataProvider('dataProviderListEnvironmentsFails')]
+  public function testListEnvironmentsFails(array $response, string $expected): void {
+    $this->createFakeCli('bin/lagoon', $response);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage($expected);
+
+    $this->createCli()->listEnvironments();
+  }
+
+  public static function dataProviderListEnvironmentsFails(): array {
+    $incomplete = 'Lagoon did not give the name and the type of every environment of the project "mysite".';
+
+    return [
+      'no data' => [['result' => 'success'], 'Lagoon did not list the environments of the project "mysite".'],
+      'no type' => [['data' => [['name' => 'main']]], $incomplete],
+      'no name' => [['data' => [['environmenttype' => 'production']]], $incomplete],
+      'text' => [['data' => ['main']], $incomplete],
+    ];
+  }
+
   public function testStartTask(): void {
     $this->createFakeCli('bin/lagoon', ['result' => 'success', 'data' => ['id' => 42]]);
 

@@ -23,6 +23,8 @@ class AcquiaCliTest extends HostingCliTestCase {
 
   const TASK = '2343b683-b194-4217-982a-6a95c72ad9a8';
 
+  const APPLICATIONS = [['uuid' => 'uuid-1', 'name' => 'Other'], ['uuid' => 'uuid-2', 'name' => 'My Site', 'hosting' => ['id' => 'prod:mysite']]];
+
   const STARTED = ['message' => 'Started.', '_links' => ['notification' => ['href' => 'https://cloud.acquia.com/api/notifications/' . self::TASK]]];
 
   public function testRunUsesTemporaryConfiguration(): void {
@@ -54,6 +56,60 @@ class AcquiaCliTest extends HostingCliTestCase {
     unset($cli);
     $this->assertConfigurationIsRemoved();
     $this->assertSame([], array_diff(scandir('home') ?: [], ['.', '..']));
+  }
+
+  #[DataProvider('dataProviderFindApplication')]
+  public function testFindApplication(string $name): void {
+    $this->createFakeCli('bin/acli', self::APPLICATIONS);
+
+    $this->assertSame('uuid-2', $this->createCli()->findApplication($name));
+  }
+
+  public static function dataProviderFindApplication(): array {
+    return [
+      'name' => ['My Site'],
+      'name in another case' => ['my site'],
+      'UUID' => ['uuid-2'],
+      'hosting ID' => ['prod:mysite'],
+      'hosting ID without its realm' => ['mysite'],
+    ];
+  }
+
+  #[DataProvider('dataProviderApplicationNotFound')]
+  public function testApplicationNotFound(array $applications, string $expected): void {
+    $this->createFakeCli('bin/acli', $applications);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Acquia has no application "missing" that this login can reach. It can reach: ' . $expected);
+
+    $this->createCli()->findApplication('missing');
+  }
+
+  public static function dataProviderApplicationNotFound(): array {
+    return [
+      'others' => [self::APPLICATIONS, 'Other (uuid-1), My Site (prod:mysite).'],
+      'none' => [[], 'none.'],
+    ];
+  }
+
+  public function testListEnvironments(): void {
+    $this->createFakeCli('bin/acli', [['id' => '1-a', 'name' => 'dev', 'vcs' => ['path' => 'develop']], ['id' => '2-a', 'name' => 'ode1']]);
+
+    $environments = $this->createCli()->listEnvironments('uuid-2');
+
+    $this->assertSame(['--no-interaction', '--no-ansi', 'api:applications:environment-list', 'uuid-2'], $this->getCliCalls()[0]['arguments']);
+    $this->assertSame(['1-a', '2-a'], array_column($environments, 'id'));
+    $this->assertSame(['develop', ''], array_column($environments, 'branch'));
+    $this->assertSame([['AH_SITE_ENVIRONMENT' => 'dev'], ['AH_SITE_ENVIRONMENT' => 'ode1']], array_column($environments, 'variables'));
+  }
+
+  public function testListEnvironmentsWithoutName(): void {
+    $this->createFakeCli('bin/acli', [['id' => '1-a']]);
+
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Acquia did not give the ID and the name of every environment of the application "uuid-2".');
+
+    $this->createCli()->listEnvironments('uuid-2');
   }
 
   public function testFailureHidesLogin(): void {

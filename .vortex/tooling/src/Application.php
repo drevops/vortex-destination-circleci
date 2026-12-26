@@ -7,6 +7,7 @@ namespace DrevOps\VortexTooling;
 use Composer\InstalledVersions;
 use DrevOps\VortexTooling\Command\CheckLocalCommand;
 use DrevOps\VortexTooling\Command\ImportDbCommand;
+use DrevOps\VortexTooling\Command\ListEnvironmentsCommand;
 use DrevOps\VortexTooling\Command\NotifyCommand;
 use DrevOps\VortexTooling\Command\PullDbCommand;
 use DrevOps\VortexTooling\Command\SetupCommand;
@@ -36,6 +37,7 @@ class Application extends ConsoleApplication {
     $this->addCommands([
       new CheckLocalCommand(),
       new ImportDbCommand(),
+      new ListEnvironmentsCommand(),
       new NotifyCommand(),
       new PullDbCommand(),
       new SetupCommand(),

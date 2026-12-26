@@ -87,7 +87,12 @@ None stated by the owners.
   downloaded from their GitHub releases. GitHub's API supplies the checksum of
   an `acli` version that `AcquiaCli::CHECKSUMS` does not list. The responses of
   `lagoon` come from the Lagoon SSH host and GraphQL endpoint, and the ones of
-  `acli` from the Acquia Cloud API.
+  `acli` from the Acquia Cloud API. They name the environments, their types and
+  their branches, and P4 chooses the names of branches.
+  `vortex list environments` runs the project's
+  `<WEBROOT>/sites/default/includes/settings.environment.php` on the machine
+  that runs the command. P4 writes that file, and `WEBROOT` chooses its
+  directory.
   `Places::findSharedLocations()` finds a depot at the location of another
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
@@ -193,6 +198,14 @@ None stated by the owners.
     `LagoonCli::getGlobalArguments()`, and
     `.vortex/tooling/src/HostingCli/AcquiaCli.php`
     `AcquiaCli::getEnvironment()`.
+  - I27 The type of an environment comes from a separate process that gets no
+    variable of the caller, credentials included, except the project's
+    `VORTEX_ENVIRONMENT_*`. The lookup stops when Lagoon gives no type or the
+    detection fails, so Production is not taken for a preview. Enforced:
+    `.vortex/tooling/src/EnvironmentTypeDetector.php`
+    `EnvironmentTypeDetector::detect()`, and
+    `.vortex/tooling/src/HostingCli/LagoonCli.php`
+    `LagoonCli::listEnvironments()`.
 - sinks: the downloaded customizer, which runs with every variable, Docker and
   other local tools, an HTTP request to the local site, Drush
   commands, the project's scripts, which run with Bash or PHP and get every
