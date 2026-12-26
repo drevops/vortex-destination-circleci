@@ -28,7 +28,7 @@ abstract class EnvironmentsTestCase extends CommandTestCase {
     self::envSet('ENVIRONMENT_PRODUCTION_BRANCH', 'develop');
 
     mkdir('web/sites/default/includes', 0777, TRUE);
-    copy(dirname(__DIR__, 5) . '/web/sites/default/includes/settings.environment.php', 'web/sites/default/includes/settings.environment.php');
+    copy(dirname(__DIR__, 2) . '/Fixtures/settings.environment.php', 'web/sites/default/includes/settings.environment.php');
   }
 
   /**
