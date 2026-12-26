@@ -95,6 +95,19 @@ class S3ClientTest extends UnitTestCase {
     $this->assertStringEqualsFile(self::$tmp . '/file', 'content');
   }
 
+  public function testBucketWithDots(): void {
+    $this->http->responses = [new HttpResponse(200, self::createList(['db.sql'])), new HttpResponse(200, 'content')];
+    $client = new S3Client($this->http, 'my.bucket', 'my-region', 'my-key', 'my-secret');
+
+    $client->listKeys('db.');
+    $client->download('db.sql', self::$tmp . '/file');
+
+    $this->assertSame([
+      'https://s3.my-region.amazonaws.com/my.bucket/?delimiter=%2F&list-type=2&prefix=db.',
+      'https://s3.my-region.amazonaws.com/my.bucket/db.sql',
+    ], array_column($this->http->requests, 'url'));
+  }
+
   public function testFailedDownload(): void {
     $this->http->responses = [new HttpResponse(404, '<Error><Code>NoSuchKey</Code></Error>')];
 

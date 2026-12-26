@@ -50,7 +50,7 @@ class S3Client {
       ksort($query);
       $query = http_build_query($query, '', '&', PHP_QUERY_RFC3986);
 
-      $response = $this->http->request('GET', sprintf('https://%s/?%s', $this->getHost(), $query), $this->sign($this->getHost(), '/', $query, new \DateTimeImmutable()));
+      $response = $this->http->request('GET', sprintf('https://%s%s?%s', $this->getHost(), $this->getRoot(), $query), $this->sign($this->getHost(), $this->getRoot(), $query, new \DateTimeImmutable()));
 
       if (!$response->isOk()) {
         throw new \RuntimeException(sprintf('Unable to list the bucket %s: %s.', $this->bucket, $this->describeFailure($response)));
@@ -87,7 +87,7 @@ class S3Client {
    *   Path to save it to.
    */
   public function download(string $key, string $path): void {
-    $uri = '/' . implode('/', array_map(rawurlencode(...), explode('/', $key)));
+    $uri = $this->getRoot() . implode('/', array_map(rawurlencode(...), explode('/', $key)));
     $response = $this->http->download(sprintf('https://%s%s', $this->getHost(), $uri), $path, $this->sign($this->getHost(), $uri, '', new \DateTimeImmutable()));
 
     if (!$response->isOk()) {
@@ -144,11 +144,24 @@ class S3Client {
   /**
    * Gets the host of the bucket.
    *
+   * The certificate of S3 does not cover a bucket with a dot in a host name, so
+   * the path has the name of such a bucket.
+   *
    * @return string
    *   The host.
    */
   protected function getHost(): string {
-    return sprintf('%s.s3.%s.amazonaws.com', $this->bucket, $this->region);
+    return sprintf('%ss3.%s.amazonaws.com', str_contains($this->bucket, '.') ? '' : $this->bucket . '.', $this->region);
+  }
+
+  /**
+   * Gets the path that every key starts from.
+   *
+   * @return string
+   *   The path, with a slash at the end.
+   */
+  protected function getRoot(): string {
+    return str_contains($this->bucket, '.') ? '/' . rawurlencode($this->bucket) . '/' : '/';
   }
 
   /**
