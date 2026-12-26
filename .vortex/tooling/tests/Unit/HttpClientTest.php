@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace DrevOps\VortexTooling\Tests\Unit;
 
+use DrevOps\VortexTooling\Curl;
 use DrevOps\VortexTooling\HttpClient;
 use DrevOps\VortexTooling\HttpResponse;
+use DrevOps\VortexTooling\Tests\Traits\LocalServerTrait;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -14,10 +16,13 @@ use Symfony\Component\Process\Process;
 /**
  * Tests the HTTP client against a local server.
  */
+#[CoversClass(Curl::class)]
 #[CoversClass(HttpClient::class)]
 #[CoversClass(HttpResponse::class)]
 #[Group('cli')]
 class HttpClientTest extends UnitTestCase {
+
+  use LocalServerTrait;
 
   /**
    * The local server.
@@ -122,22 +127,31 @@ class HttpClientTest extends UnitTestCase {
     ];
   }
 
-  /**
-   * Finds a port that nothing listens on.
-   */
-  protected static function findFreePort(): int {
-    $socket = stream_socket_server('tcp://127.0.0.1:0');
+  public function testDownload(): void {
+    $path = self::$tmp . '/file';
+    $response = (new HttpClient())->download(self::$url . '/file', $path, ['Api-Key: secret']);
 
-    if ($socket === FALSE) {
-      // @codeCoverageIgnoreStart
-      throw new \RuntimeException('No free port.');
-      // @codeCoverageIgnoreEnd
-    }
+    $this->assertTrue($response->isOk(), $response->describe());
+    $this->assertSame('', $response->body);
 
-    $name = (string) stream_socket_get_name($socket, FALSE);
-    fclose($socket);
+    $data = json_decode((string) file_get_contents($path), TRUE);
+    $this->assertIsArray($data);
+    $this->assertSame(['GET', '/file', 'secret'], [$data['method'], $data['uri'], $data['key']]);
+  }
 
-    return (int) substr($name, (int) strrpos($name, ':') + 1);
+  public function testFailedDownload(): void {
+    $response = (new HttpClient())->download(self::$url . '/missing', self::$tmp . '/file');
+
+    $this->assertFalse($response->isOk());
+    $this->assertSame('404', $response->describe());
+    $this->assertStringContainsString('"uri":"\/missing"', $response->body);
+  }
+
+  public function testDownloadToMissingDirectory(): void {
+    $this->expectException(\RuntimeException::class);
+    $this->expectExceptionMessage('Unable to write to');
+
+    (new HttpClient())->download(self::$url . '/file', self::$tmp . '/missing/file');
   }
 
 }

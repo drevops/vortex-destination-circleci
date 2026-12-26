@@ -114,17 +114,19 @@ class Place {
   }
 
   /**
-   * Finds the settings that every command using the dataset needs.
+   * Finds the required settings that have no value.
    *
-   * Credentials are left out: a machine has only the ones it uses.
+   * @param bool $is_used
+   *   Whether the command reads or writes the place. Otherwise credentials are
+   *   left out, because a machine has only the ones it uses.
    *
    * @return list<string>
    *   A problem for each setting without a value, naming its variable.
    */
-  public function findMissing(): array {
+  public function findMissing(bool $is_used = FALSE): array {
     $problems = [];
 
-    foreach (array_diff($this->provider->getRequired($this->kind, $this->dataset), Provider::CREDENTIALS) as $setting) {
+    foreach (array_diff($this->provider->getRequired($this->kind, $this->dataset), $is_used ? [] : Provider::CREDENTIALS) as $setting) {
       try {
         $this->get($setting);
       }

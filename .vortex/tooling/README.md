@@ -38,6 +38,7 @@ vendor/bin/vortex show variables       # Print every value and its source
 vendor/bin/vortex show steps show variables  # Print a command's steps
 vendor/bin/vortex help show variables  # Show a command's help
 vendor/bin/vortex notify slack,email   # Tell people about a deployment
+vendor/bin/vortex pull db              # Bring a copy of the database here
 ```
 
 Type command names in full. An abbreviation such as `vortex show` stops with
@@ -115,6 +116,33 @@ The directory has to be writable. Where the deployed code is read-only, as on
 Acquia, set `VORTEX_SANITIZER_PATH` to a writable directory in the
 environment's variables. Choose one that only the site's own user can write to,
 because the command runs the file it finds there.
+
+### Pull a database
+
+`vortex pull db` downloads the newest copy of the database from a depot, the
+place that keeps your copies. The site keeps its database. The depot can be
+on an FTP server or in an S3 bucket.
+
+Set the depot in `.env`. The following example uses an S3 bucket:
+
+```bash
+VORTEX_DB_PULL_FROM=depot
+VORTEX_DB_DEPOT=s3
+VORTEX_DB_DEPOT_S3_BUCKET=my-bucket
+VORTEX_DB_DEPOT_S3_REGION=ap-southeast-2
+```
+
+Set `VORTEX_DB_DEPOT_S3_KEY` and `VORTEX_DB_DEPOT_S3_SECRET` in `.env.local`,
+because they're secrets.
+
+| Option | Variable | What it does |
+|--------|----------|--------------|
+| `--from` | `VORTEX_DB_PULL_FROM` | Names the depot, such as `depot` or `depot2`. Required. |
+| `--sanitized`, `--raw` | `VORTEX_DB_PULL_SANITIZE` | Pulls a sanitized copy (`1`) or real data (`0`). The default is `1`. |
+| `--max-age-hours` | `VORTEX_DB_PULL_MAX_AGE_HOURS` | Stops when the newest copy is older. Empty by default, for no check. |
+
+The command prints the path of the copy. When the depot has only copies of
+the other kind, the command stops and says so.
 
 ### Settings that `.env` can't contain
 

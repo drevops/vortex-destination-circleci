@@ -511,6 +511,38 @@ abstract class VortexCommand extends Command {
   }
 
   /**
+   * Prepares another command, so that this one can use its facts and steps.
+   *
+   * @param self $command
+   *   The command. This command has to have its options.
+   *
+   * @return list<string>
+   *   Every problem of its settings, each naming its variable.
+   */
+  protected function prepareCommand(self $command): array {
+    $command->input = $this->input;
+    $command->output = $this->output;
+    $command->variables = $this->variables;
+    $command->steps = [];
+
+    return $command->settings->fill($this->input, $this->variables);
+  }
+
+  /**
+   * Adds the steps of a prepared command.
+   *
+   * @param self $command
+   *   The command.
+   */
+  protected function takeSteps(self $command): void {
+    $command->handle();
+
+    foreach ($command->steps as $step) {
+      $this->step($step->name, $step->description, $step->run, $step->changes, $step->independent, $step->contract);
+    }
+  }
+
+  /**
    * Checks whether any step changes something.
    *
    * @return bool

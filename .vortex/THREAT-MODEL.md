@@ -88,7 +88,8 @@ None stated by the owners.
   `Places::findSharedLocations()` finds a depot at the location of another
   place, but only a command that calls it stops the push. The names of copies
   say what is in them. `vortex notify` reads deployment logs and the responses
-  of the notification services.
+  of the notification services. `vortex pull db` reads the names and the files
+  in a depot on an FTP server or in an S3 bucket.
   The project's scripts, `scripts/vortex/<command>/*.sh` and `*.php`, run
   before, after or instead of a step. P4 writes them. `VORTEX_SCRIPTS_DIR`
   chooses their directory, and `StartupCheck::findRefused()` does not restrict
@@ -134,15 +135,20 @@ None stated by the owners.
     `VortexCommand::checkLevel()`.
   - I21 A request with credentials reaches only the configured host, because
     redirects are not followed. Enforced: `.vortex/tooling/src/HttpClient.php`
-    `HttpClient::request()`.
+    `HttpClient::request()` and `HttpClient::download()`.
   - I22 The project's scripts run only after the decision and the approval, and
     never get the approval of `--yes`. `VORTEX_YES` from the shell,
     `.env.local`, CI or hosting still reaches them. Enforced:
     `.vortex/tooling/src/Command/VortexCommand.php` `VortexCommand::execute()`
     and `VortexCommand::runScript()`.
+  - I23 An FTP login is sent only over an encrypted connection, unless the `TLS`
+    setting of the place is `0` or empty. Enforced:
+    `.vortex/tooling/src/FtpClient.php` `FtpClient::getOptions()`, and
+    `.vortex/tooling/src/Command/PullDbFtpCommand.php`
+    `PullDbFtpCommand::usePlace()`.
 - sinks: Drush commands, the project's scripts, which run with Bash or PHP and
-  get every variable, credentials included, HTTP requests with credentials,
-  email, terminal and CI log output, which includes the typed command line when
+  get every variable, credentials included, HTTP requests with credentials, FTP
+  transfers, database copies written to disk, email, terminal and CI log output, which includes the typed command line when
   Docker is missing. The `cli` container receives every variable of `.env` and
   `.env.local`, and the shell's `VORTEX_*`, `DRUPAL_*`, `ENVIRONMENT_*` and
   `LOCALDEV_URL`, except `DATABASE*_*`, `HOME`, `PATH` and `TMPDIR`. Only the
