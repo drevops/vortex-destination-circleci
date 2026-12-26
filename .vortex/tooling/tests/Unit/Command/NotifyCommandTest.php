@@ -50,6 +50,15 @@ class NotifyCommandTest extends ChannelTestCase {
     $this->assertCount(2, $this->http->requests);
   }
 
+  public function testDryRunSendsNothing(): void {
+    $tester = $this->notify(['--dry-run' => TRUE]);
+
+    $this->assertSame(0, $tester->getStatusCode(), $tester->getErrorOutput());
+    $this->assertStringContainsString('notify-slack', $tester->getDisplay());
+    $this->assertStringContainsString('Dry run: nothing was changed. The approval level is "none".', $tester->getDisplay());
+    $this->assertSame([], $this->http->requests);
+  }
+
   public function testUrlSecretsAreNotPrinted(): void {
     self::envSetMultiple([
       'VORTEX_NOTIFY_CHANNELS' => 'newrelic',
