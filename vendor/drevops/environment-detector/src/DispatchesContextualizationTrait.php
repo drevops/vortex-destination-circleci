@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace DrevOps\EnvironmentDetector;
+
+use DrevOps\EnvironmentDetector\Contexts\ContextInterface;
+use DrevOps\EnvironmentDetector\Contexts\Drupal;
+use DrevOps\EnvironmentDetector\Contexts\DrupalContextualizerInterface;
+
+/**
+ * Dispatches a context to the matching per-context method on a ring.
+ *
+ * @package DrevOps\EnvironmentDetector
+ */
+trait DispatchesContextualizationTrait {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function contextualize(ContextInterface $context): void {
+    // Dispatch the Drupal context through the typed interface to skip
+    // reflection. A ring without DrupalContextualizerInterface does nothing.
+    if ($context instanceof Drupal) {
+      if ($this instanceof DrupalContextualizerInterface) {
+        $this->contextualizeDrupal($context);
+      }
+
+      return;
+    }
+
+    // A custom context falls back to a contextualize<ContextName>() method
+    // resolved from its short name, when the ring defines one.
+    $method = 'contextualize' . (new \ReflectionClass($context))->getShortName();
+    $callable = [$this, $method];
+
+    if (is_callable($callable)) {
+      $callable($context);
+    }
+  }
+
+}
