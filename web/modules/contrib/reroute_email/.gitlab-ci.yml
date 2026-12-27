@@ -1,0 +1,143 @@
+################
+# GitLabCI template for Drupal projects.
+#
+# This template is designed to give any Contrib maintainer everything they need to test, without requiring modification.
+# It is also designed to keep up to date with Core Development automatically through the use of include files that can be centrally maintained.
+# As long as you include the project, ref and three files below, any future updates added by the Drupal Association will be used in your
+# pipelines automatically. However, you can modify this template if you have additional needs for your project.
+# The full documentation is on https://project.pages.drupalcode.org/gitlab_templates/
+################
+
+# For information on alternative values for 'ref' see https://project.pages.drupalcode.org/gitlab_templates/info/templates-version/
+# To test a Drupal 7 project, change the first include filename from .main.yml to .main-d7.yml
+include:
+  - project: $_GITLAB_TEMPLATES_REPO
+    ref: $_GITLAB_TEMPLATES_REF
+    file:
+      - '/includes/include.drupalci.main.yml'
+      - '/includes/include.drupalci.variables.yml'
+      - '/includes/include.drupalci.workflows.yml'
+
+  # GitLab Advanced SAST template for Drupal projects.
+  - template: Security/SAST.gitlab-ci.yml
+#
+################
+# Pipeline configuration variables are defined with default values and descriptions in the file
+# https://git.drupalcode.org/project/gitlab_templates/-/blob/main/includes/include.drupalci.variables.yml
+# Uncomment the lines below if you want to override any of the variables. The following is just an example.
+################
+# variables:
+#   SKIP_ESLINT: '1'
+#   OPT_IN_TEST_NEXT_MAJOR: '1'
+#   _CURL_TEMPLATES_REF: 'main'
+#
+# workflow:
+#   rules:
+#     # Allow automated Tests Build Pipelines to run with the next minor version:
+#     # Drop support for '10.2.x'.
+#     - if: $CORE_SUPPORTED == "10.2.x-dev"
+#       variables:
+#         _TARGET_CORE: $CORE_NEXT_MINOR
+
+################
+# Reroute Email: Pipeline configuration variables and custom jobs:
+#  - Broaden test coverage to all supported core versions and max PHP.
+#  - Require jobs to pass: CSpell, ESLint and PHPCS.
+#  - Scan the source code with GitLab Advanced SAST and secret detection.
+################
+
+variables:
+  ################
+  # Opt in variables: Broaden test coverage.
+  ################
+  OPT_IN_TEST_PREVIOUS_MAJOR: 1
+  OPT_IN_TEST_PREVIOUS_MINOR: 1
+  OPT_IN_TEST_NEXT_MINOR: 1
+  # OPT_IN_TEST_NEXT_MAJOR: 1
+  OPT_IN_TEST_MAX_PHP: 1
+  # OPT_IN_TEST_DRUPAL_CMS: 1
+  # Speed up the execution of the Tests.
+  _PHPUNIT_CONCURRENT: 1
+
+  # Enable secret detection job.
+  RUN_JOB_SECRET_DETECTION: 1
+  # Enable upgrade status job (compatibility with next major).
+  # RUN_JOB_UPGRADE_STATUS: 1
+
+  # # Convenient for debugging: Enable in issue forks for testing.
+  # _SHOW_ENVIRONMENT_VARIABLES: 1
+
+  # Manage cspell words.
+  _CSPELL_WORDS: 'MAILKEY, MAILKEYS, mailkeys, whitelist'
+
+# #
+# # Composer audit: scan composer.lock for known security advisories.
+# #
+# composer-audit:
+#   stage: validate
+#   script:
+#     - composer audit --locked --no-dev
+#   allow_failure: false
+
+#
+# CSPELL overrides and configuration.
+#
+cspell:
+  # Require spellcheck to pass.
+  allow_failure: false
+
+#
+# ESLINT overrides and configuration.
+#
+eslint:
+  # Require eslint to pass.
+  allow_failure: false
+
+#
+# PHPCS overrides and configuration.
+#
+phpcs:
+  # Require phpcs to pass.
+  allow_failure: false
+
+# #
+# # PHPSTAN overrides and configuration.
+# #
+# phpstan:
+#   # Require phpstan to pass.
+#   allow_failure: false
+
+#
+# Remove the PHP attributes which do not exist on Drupal 10 before PHPStan.
+#
+phpstan (previous major):
+  # Require phpstan to pass on the previous major version too.
+  # allow_failure: false
+  before_script:
+    - if [[ "$DRUPAL_CORE" =~ ^[~^]?10[.] ]]; then
+    -   echo "Removing PHP attributes for Drupal $DRUPAL_CORE"
+    -   sed -i -E '/^[[:space:]]*#\[(IgnoreDeprecations|DataProvider|Group|RunTestsInSeparateProcesses)/d' $DRUPAL_PROJECT_FOLDER/tests/src/*/*.php $DRUPAL_PROJECT_FOLDER/modules/reroute_email_symfony_mailer/tests/src/*/*.php
+    -   sed -i -E '/^[[:space:]]*#\[(LegacyHook|LegacyModuleImplementsAlter|LegacyRequirementsHook)/d' $DRUPAL_PROJECT_FOLDER/*.module $DRUPAL_PROJECT_FOLDER/*.install
+    -   sed -i -E '/^[[:space:]]*#\[(Hook|ReorderHook)\(/d' $DRUPAL_PROJECT_FOLDER/src/Hook/*.php
+    - fi
+
+################
+# Gitlab security: Use GitLab Advanced SAST for comprehensive PHP/JS scanning.
+################
+
+#
+# Enable GitLab Advanced SAST to scan the module's source code.
+#
+gitlab-advanced-sast:
+  variables:
+    GITLAB_ADVANCED_SAST_ENABLED: 'true'
+    # Only scan the source code of the module: the other folders are added by
+    # the CI environment to $CI_PROJECT_DIR, or are not code of the module.
+    SAST_EXCLUDED_PATHS: "docs, spec, test, tests, tmp, vendor, web"
+
+#
+# SAST overrides: Restrict scan scope to the module's source code only.
+#
+semgrep-sast:
+  variables:
+    SAST_EXCLUDED_PATHS: "docs, spec, test, tests, tmp, vendor, web"
