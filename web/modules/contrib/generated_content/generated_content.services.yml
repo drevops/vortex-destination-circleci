@@ -1,0 +1,21 @@
+services:
+  generated_content.asset_generator:
+    class: Drupal\generated_content\Helpers\GeneratedContentAssetGenerator
+    arguments: [ '@file_system', '@entity_type.manager', '@file.repository', '@extension.list.module' ]
+
+  plugin.manager.generated_content:
+    class: Drupal\generated_content\Plugin\GeneratedContent\GeneratedContentPluginManager
+    parent: default_plugin_manager
+
+  generated_content.logger:
+    class: Drupal\generated_content\GeneratedContentLogger
+    arguments: [ '@messenger', '@logger.factory' ]
+
+  generated_content.config_export_subscriber:
+    class: Drupal\generated_content\EventSubscriber\GeneratedContentConfigExportSubscriber
+    tags:
+      - { name: event_subscriber }
+
+  logger.channel.generated_content:
+    parent: logger.channel_base
+    arguments: [ 'generated_content' ]
