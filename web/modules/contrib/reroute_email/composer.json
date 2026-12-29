@@ -1,0 +1,40 @@
+{
+    "name": "drupal/reroute_email",
+    "description": "Reroutes emails send from the site to a predefined email. Useful for test sites.",
+    "license": "GPL-2.0-or-later",
+    "type": "drupal-module",
+    "authors": [
+        {
+            "name": "Khalid Baheyeldin",
+            "homepage": "https://www.drupal.org/u/kbahey"
+        },
+        {
+            "name": "Devaraj Johnson",
+            "homepage": "https://www.drupal.org/u/devaraj-johnson"
+        },
+        {
+            "name": "Randy Fay",
+            "homepage": "https://www.drupal.org/u/rfay"
+        },
+        {
+            "name": "Bohdan Artemchuk",
+            "homepage": "https://www.drupal.org/u/bohart"
+        },
+        {
+            "name": "Pravin Gaikwad",
+            "homepage": "https://www.drupal.org/u/rajeshreeputra"
+        },
+        {
+            "name": "David Suissa",
+            "homepage": "https://www.drupal.org/u/dydave",
+            "role": "Maintainer"
+        }
+    ],
+    "homepage": "https://www.drupal.org/project/reroute_email",
+    "require-dev": {
+        "drupal/symfony_mailer": "^2.0"
+    },
+    "suggest": {
+        "drupal/symfony_mailer": "Required to reroute the emails sent with Mailer Plus, with the \"Reroute Email (Symfony Mailer support)\" submodule (^2.0)."
+    }
+}
