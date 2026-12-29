@@ -1,8 +1,0 @@
-@@ -43,7 +43,6 @@
- **/.data
- **/.logs
- **/.phpunit.cache
--**/.twig-cs-fixer.cache
- 
- # Local override files.
- docker-compose.override.yml
