@@ -1,0 +1,33 @@
+name: Prop default
+description: Testing component for schema defaults repeated in the template.
+group: Testing
+tags:
+  - tests
+status: experimental
+props:
+  type: object
+  properties:
+    size:
+      title: Size
+      type: string
+      default: md
+    color:
+      title: Color
+      type: string
+      default: primary
+    label:
+      title: Label
+      type: string
+      default: Label
+    dismissible:
+      title: Dismissible
+      type: boolean
+      default: true
+    hidden:
+      title: Hidden
+      type: boolean
+      default: false
+    heading:
+      title: Heading
+      type: string
+      default: h2
