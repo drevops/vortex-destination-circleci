@@ -1,0 +1,158 @@
+<?php
+
+/**
+ * @file
+ * Reroute Email installation and upgrade tasks.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\reroute_email\Enum\RerouteEmailSetting;
+use Drupal\reroute_email\Hook\RerouteEmailHooks;
+
+/**
+ * Implements hook_requirements().
+ *
+ * Used before Drupal 11.3, which replaces it by hook_runtime_requirements():
+ * see \Drupal\reroute_email\Hook\RerouteEmailHooks::runtimeRequirements().
+ *
+ * @phpstan-return array<string, array<string, mixed>>
+ */
+#[LegacyRequirementsHook]
+function reroute_email_requirements(string $phase): array {
+  if ($phase !== 'runtime') {
+    return [];
+  }
+
+  return \Drupal::service(RerouteEmailHooks::class)->runtimeRequirements();
+}
+
+/**
+ * Implements hook_update_N().
+ *
+ * Now we have a separate fields for `Rerouting email addresses` and
+ * `Allowed email addresses`. Previously all emails was rerouted
+ * to the first email from `Rerouting email addresses`.
+ */
+function reroute_email_update_8001(): TranslatableMarkup {
+  // A map of changed config names.
+  $old = [
+    RerouteEmailSetting::Enable->value => 'reroute_email_enable',
+    RerouteEmailSetting::Address->value => 'reroute_email_address',
+    RerouteEmailSetting::Description->value => 'reroute_email_enable_message',
+  ];
+
+  $config = \Drupal::configFactory()->getEditable('reroute_email.settings');
+
+  // Do not update values if the user sets them manually already.
+  // `Allowed list addresses` is a new variable, so it couldn't exist before.
+  if (NULL !== $config->get(RerouteEmailSetting::Allowlist->value)) {
+    return t('The setting form was updated manually already. This update is to be skipped.');
+  }
+
+  // Update the list of allowed email addresses.
+  $addresses = $config->get($old[RerouteEmailSetting::Address->value]);
+  $config->set(RerouteEmailSetting::Allowlist->value, $addresses);
+
+  // Update rerouting email addresses value.
+  $addresses = reroute_email_split_string($addresses);
+  $config->set(RerouteEmailSetting::Address->value, !empty($addresses[0]) ? $addresses[0] : '');
+
+  // Update other configs to new names.
+  $config->set(RerouteEmailSetting::Enable->value, $config->get($old[RerouteEmailSetting::Enable->value]));
+  $config->set(RerouteEmailSetting::Description->value, $config->get($old[RerouteEmailSetting::Description->value]));
+
+  // Remove old configs.
+  $config->clear($old[RerouteEmailSetting::Enable->value]);
+  $config->clear($old[RerouteEmailSetting::Address->value]);
+  $config->clear($old[RerouteEmailSetting::Description->value]);
+
+  // Save configuration values.
+  $config->save();
+
+  // Return a message to the user.
+  return t('Reroute email module updates completed successfully. Please visit configuration page to check.');
+}
+
+/**
+ * Implements hook_update_N().
+ *
+ * Updating module configs to use the new property names.
+ *
+ * @see https://www.drupal.org/project/reroute_email/issues/3177642
+ */
+function reroute_email_update_8201(): TranslatableMarkup {
+  // A map of changed config names.
+  // cspell:disable-next-line
+  $old = [RerouteEmailSetting::Allowlist->value => 'whitelist'];
+
+  // Do not update values if the user sets them manually already.
+  // `Allowed list addresses` is a new property, so it couldn't exist before.
+  $config = \Drupal::configFactory()->getEditable('reroute_email.settings');
+  if (NULL !== $config->get(RerouteEmailSetting::Allowlist->value)) {
+    return t('The setting form was updated manually already. This update is to be skipped.');
+  }
+
+  // Update the list of allowed email addresses.
+  $addresses = $config->get($old[RerouteEmailSetting::Allowlist->value]);
+  $config->set(RerouteEmailSetting::Allowlist->value, $addresses);
+  $config->save();
+
+  // Return a message to the user.
+  return t('Reroute email module updates completed successfully. Please visit configuration page to check.');
+}
+
+/**
+ * Implements hook_update_N().
+ *
+ * Remove outdated "whitelist" config property. cspell:disable-line.
+ *
+ * @see https://www.drupal.org/project/reroute_email/issues/3256244
+ */
+function reroute_email_update_8202(): TranslatableMarkup {
+  // Check to see if the property still exists.
+  $config = \Drupal::configFactory()->getEditable('reroute_email.settings');
+  // cspell:disable-next-line
+  if (NULL === $config->get('whitelist')) {
+    // cspell:disable-next-line
+    return t("The outdated property 'whitelist' has already been removed. This update is to be skipped.");
+  }
+  // Remove the property.
+  // cspell:disable-next-line
+  $config->clear('whitelist');
+  $config->save();
+
+  // Return a message to the user.
+  return t('Reroute email module updates completed successfully. Please visit configuration page to check.');
+}
+
+/**
+ * Implements hook_update_N().
+ *
+ * Add the missing reroute_email settings ("mailkeys_skip" and "roles").
+ *
+ * @see https://www.drupal.org/project/reroute_email/issues/3625219
+ */
+function reroute_email_update_8203(): TranslatableMarkup {
+  $defaults = [
+    RerouteEmailSetting::MailkeysSkip->value => '',
+    RerouteEmailSetting::Roles->value => [],
+  ];
+
+  $config = \Drupal::configFactory()->getEditable('reroute_email.settings');
+  $added = [];
+  foreach ($defaults as $key => $default) {
+    if (NULL === $config->get($key)) {
+      $config->set($key, $default);
+      $added[] = $key;
+    }
+  }
+  if (!$added) {
+    return t('The "mailkeys_skip" and "roles" settings already exist. This update is to be skipped.');
+  }
+  $config->save();
+
+  return t('Added the missing Reroute Email settings: @keys.', ['@keys' => implode(', ', $added)]);
+}

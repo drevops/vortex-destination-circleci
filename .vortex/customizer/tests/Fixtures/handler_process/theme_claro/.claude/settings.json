@@ -1,9 +1,0 @@
-@@ -16,8 +16,6 @@
-       "Bash(ahoy lint-fix)",
-       "Bash(ahoy lint-be-fix)",
-       "Bash(ahoy lint-fe-fix)",
--      "Bash(ahoy compile-frontend)",
--      "Bash(ahoy compile-frontend-dev)",
-       "Bash(ahoy test)",
-       "Bash(ahoy test-unit)",
-       "Bash(ahoy test-kernel)",
