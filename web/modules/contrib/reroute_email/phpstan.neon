@@ -1,0 +1,22 @@
+# Configuration file for PHPStan static code checking.
+# @see: https://git.drupalcode.org/project/drupal/-/blob/10.0.x/core/phpstan.neon.dist
+
+parameters:
+
+  level: 6
+
+  ignoreErrors:
+    # new static() is a best practice in Drupal, so we cannot fix that.
+    # @see https://www.drupal.org/docs/develop/development-tools/phpstan/handling-unsafe-usage-of-new-static
+    - "#^Unsafe usage of new static#"
+
+    # Ignore common errors for now.
+    - "#Drupal calls should be avoided in classes, use dependency injection instead#"
+
+    # The internal $legacy argument of BaseEmail::setAddress() allows to set the
+    # "to" address after the init phase. It is not in the interface.
+    -
+      message: "#^Method Drupal\\\\symfony_mailer\\\\BaseEmailInterface::setAddress\\(\\) invoked with 3 parameters, 2 required\\.$#"
+      identifier: arguments.count
+      count: 1
+      path: modules/reroute_email_symfony_mailer/src/Plugin/RerouteEmailHandler/SymfonyMailer.php
