@@ -1,0 +1,39 @@
+mailer_policy.email_adjuster_plugin.reroute_email:
+  type: mapping
+  label: 'Reroute Email'
+  # Not FullyValidatable: the missing keys and the NULL values are only reported
+  # if the root type, which is the policy of Mailer Plus, opts in.
+  constraints:
+    ValidKeys:
+      allowedKeys: '<infer>'
+  mapping:
+    use_global:
+      type: boolean
+      label: 'Use global configuration.'
+    address:
+      type: string
+      label: 'Rerouting email addresses.'
+    roles:
+      type: sequence
+      label: "An array of users' roles that need to be skipped from the rerouting."
+      sequence:
+        type: string
+        label: 'A role id.'
+        constraints:
+          ConfigExists:
+            prefix: user.role.
+    allowed:
+      type: string
+      label: 'A list of allowed email addresses.'
+    description:
+      type: boolean
+      label: 'Show rerouting description in mail body.'
+    message:
+      type: boolean
+      label: 'Display a Drupal status message after rerouting.'
+    mailkeys:
+      type: string
+      label: 'Filter emails FOR rerouting by their mail keys.'
+    mailkeys_skip:
+      type: string
+      label: 'Filter emails FROM rerouting by their mail keys.'
