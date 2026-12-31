@@ -1,8 +1,0 @@
-@@ -42,7 +42,6 @@
- **/.artifacts
- **/.data
- **/.logs
--**/.phpunit.cache
- **/.twig-cs-fixer.cache
- 
- # Local override files.

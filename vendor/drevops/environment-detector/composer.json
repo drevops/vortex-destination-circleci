@@ -1,0 +1,87 @@
+{
+    "name": "drevops/environment-detector",
+    "description": "Universal environment detector",
+    "license": "GPL-3.0-or-later",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Alex Skrypnyk",
+            "email": "alex@drevops.com",
+            "homepage": "https://drevops.com",
+            "role": "Maintainer"
+        }
+    ],
+    "homepage": "https://github.com/drevops/environment-detector",
+    "support": {
+        "email": "security@drevops.com",
+        "issues": "https://github.com/drevops/environment-detector/issues",
+        "source": "https://github.com/drevops/environment-detector",
+        "security": "https://github.com/drevops/environment-detector/security/policy"
+    },
+    "require": {
+        "php": ">=8.3"
+    },
+    "require-dev": {
+        "alexskrypnyk/phpunit-helpers": "^1.3.0",
+        "composer": ">=2.11.0",
+        "dealerdirect/phpcodesniffer-composer-installer": "^1.2.1",
+        "drevops/phpcs-standard": "^1.1.0",
+        "drupal/coder": "^9.0.1",
+        "ergebnis/composer-normalize": "^2.59.0",
+        "opis/closure": "^4.5.0",
+        "phpbench/phpbench": "^1.7.1",
+        "phpstan/phpstan": "^2.4.0",
+        "phpunit/phpunit": "^12.5.47",
+        "rector/rector": "^2.9.3",
+        "skpr/config": "^3.0.2"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "autoload": {
+        "psr-4": {
+            "DrevOps\\EnvironmentDetector\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "DrevOps\\EnvironmentDetector\\Benchmarks\\": "benchmarks",
+            "DrevOps\\EnvironmentDetector\\Tests\\": "tests"
+        },
+        "classmap": [
+            "tests"
+        ]
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "ergebnis/composer-normalize": true
+        },
+        "discard-changes": true,
+        "policy": {
+            "advisories": {
+                "block": false,
+                "audit": "fail"
+            },
+            "abandoned": {
+                "audit": "report"
+            }
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "benchmark": "mkdir -p .logs >/dev/null && phpbench run --ref=baseline --report=aggregate --dump-file .logs/performance-report.json --output html --output csv --output console",
+        "benchmark-baseline": "mkdir -p .logs .phpbench >/dev/null && phpbench run --store --tag=baseline --retry-threshold=5 --iterations=20 --report=aggregate --dump-file .logs/performance-report.json --output html --output csv --output console",
+        "lint": [
+            "phpcs",
+            "phpstan",
+            "rector --dry-run"
+        ],
+        "lint-fix": [
+            "rector",
+            "phpcbf"
+        ],
+        "reset": "rm -Rf vendor composer.lock",
+        "test": "phpunit --no-coverage",
+        "test-coverage": "phpunit"
+    }
+}
