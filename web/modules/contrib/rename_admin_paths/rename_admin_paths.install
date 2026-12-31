@@ -1,0 +1,52 @@
+<?php
+
+/**
+ * @file
+ * Provides the uninstall hook for the Rename Admin Paths module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\views\Entity\View;
+
+/**
+ * Implements hook_uninstall().
+ *
+ * Reverts custom admin paths in views back to 'admin' on module uninstall.
+ */
+function rename_admin_paths_uninstall(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('views')) {
+    return;
+  }
+
+  // Load the config to get the current custom admin path.
+  $config = \Drupal::config('rename_admin_paths.settings');
+  $custom_admin_path = $config->get('admin_path_value') ?? 'admin';
+
+  // Load all views.
+  $views = View::loadMultiple();
+
+  foreach ($views as $view) {
+    $executable = $view->getExecutable();
+
+    foreach ($view->get('display') as $display_id => $display) {
+      if (isset($display['display_options']['path']) && $display['display_options']['path'] !== '') {
+        $current_path = $display['display_options']['path'];
+
+        // If the path starts with the custom prefix, revert it back to 'admin'.
+        if (str_starts_with($current_path, $custom_admin_path . '/')) {
+          $new_path = str_replace($custom_admin_path, 'admin', $current_path);
+
+          $executable->setDisplay($display_id);
+          $executable->display_handler->setOption('path', $new_path);
+        }
+      }
+    }
+
+    // Save the updated view.
+    $view->save();
+  }
+
+  // Clear the render cache to reflect the changes.
+  \Drupal::service('cache_tags.invalidator')->invalidateTags(['rendered']);
+}
