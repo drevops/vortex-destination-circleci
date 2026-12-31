@@ -1,0 +1,88 @@
+<?php
+
+/**
+ * @file
+ * Install and uninstall functions for the reroute email symfony mailer module.
+ */
+
+declare(strict_types=1);
+
+use Drupal\mailer_policy\EmailAdjusterManagerInterface;
+use Drupal\reroute_email_symfony_mailer\Plugin\EmailAdjuster\RerouteEmailAdjuster;
+use Drupal\symfony_mailer\MailerLookupInterface;
+
+/**
+ * Implements hook_install().
+ */
+function reroute_email_symfony_mailer_install(bool $is_syncing): void {
+  // Clear the cache.
+  \Drupal::service(EmailAdjusterManagerInterface::class)->clearCachedDefinitions();
+  \Drupal::service(MailerLookupInterface::class)->clearCachedDefinitions();
+
+  $storage = \Drupal::entityTypeManager()->getStorage('mailer_policy');
+
+  // Adds the 'reroute_email' email adjuster to the 'symfony_mailer' global mail
+  // policy. Create the global policy if it doesn't exist yet.
+  /** @var \Drupal\mailer_policy\Entity\MailerPolicyInterface $policy */
+  $policy = $storage->load('_') ?? $storage->create(['id' => '_']);
+
+  $conf = $policy->getConfiguration();
+  $conf['reroute_email'] = ['use_global' => TRUE];
+  $policy->setConfiguration($conf);
+  $policy->save();
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function reroute_email_symfony_mailer_uninstall(bool $is_syncing): void {
+  /* This is required to prevent deleting policy mailers which contain the 'reroute_email' email adjuster. */
+  /** @var \Drupal\mailer_policy\Entity\MailerPolicyInterface[] $policies */
+  $policies = \Drupal::entityTypeManager()->getStorage('mailer_policy')->loadMultiple();
+
+  // Removes the 'reroute_email' email adjuster from the 'symfony_mailer' global
+  // mail policy.
+  foreach ($policies as $policy) {
+    $conf = $policy->getConfiguration();
+    if (isset($conf['reroute_email'])) {
+      unset($conf['reroute_email']);
+      $policy->setConfiguration($conf);
+      $policy->save();
+    }
+  }
+}
+
+/**
+ * Implements hook_update_dependencies().
+ *
+ * @phpstan-return array<string, array<int, array<string, int>>>
+ */
+function reroute_email_symfony_mailer_update_dependencies(): array {
+  // When upgrading from Symfony Mailer 1.x, the policies are only available
+  // once Symfony Mailer installed Mailer Policy, moved the policies to it and
+  // renamed them.
+  $dependencies['reroute_email_symfony_mailer'][10001] = [
+    'symfony_mailer' => 20005,
+  ];
+  return $dependencies;
+}
+
+/**
+ * Flattens and normalizes the configuration of the adjuster in the policies.
+ */
+function reroute_email_symfony_mailer_update_10001(): void {
+  /** @var \Drupal\mailer_policy\Entity\MailerPolicyInterface[] $policies */
+  $policies = \Drupal::entityTypeManager()->getStorage('mailer_policy')->loadMultiple();
+  foreach ($policies as $policy) {
+    $conf = $policy->getConfiguration();
+    if (!isset($conf['reroute_email'])) {
+      continue;
+    }
+    $normalized = RerouteEmailAdjuster::normalizeConfiguration($conf['reroute_email']);
+    if ($normalized !== $conf['reroute_email']) {
+      $conf['reroute_email'] = $normalized;
+      $policy->setConfiguration($conf);
+      $policy->save();
+    }
+  }
+}
