@@ -1,0 +1,17 @@
+name: Generated Content Example 1
+type: module
+description: Example 1 to programmatically generate content.
+core_version_requirement: ^11.4 || ^12
+package: Other
+dependencies:
+  - generated_content:generated_content
+  - drupal:file
+  - drupal:image
+  - drupal:media
+  - drupal:taxonomy
+  - drupal:user
+
+# Information added by Drupal.org packaging script on 2026-12-30
+version: '2.6.0'
+project: 'generated_content'
+datestamp: 1798592358

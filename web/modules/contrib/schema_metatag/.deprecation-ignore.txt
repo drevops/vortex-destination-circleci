@@ -1,0 +1,10 @@
+# Deprecations triggered by the metatag dependency.
+# @todo Remove when metatag fixes them.
+%metatag_requirements without a #\[LegacyRequirementsHook\] attribute is deprecated%
+%Using @EntityType annotation for plugin with ID metatag_defaults is deprecated%
+%Calling drupal_static\(\) with "(metatag_attachments|_metatag_is_entity_route_entity)" as argument is deprecated%
+%Setting a custom weight for (CSS|JavaScript) files is deprecated%
+# The plugins of this module still use annotations, which are supported until
+# Drupal 13. Converting them all is a separate task.
+# @todo Remove in https://www.drupal.org/node/3562631 when the plugins use attributes.
+%Using @(MetatagGroup|MetatagTag|SchemaPropertyType) annotation for plugin with ID [a-z0-9_]+ is deprecated%
