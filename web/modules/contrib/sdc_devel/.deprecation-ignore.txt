@@ -1,0 +1,8 @@
+# Deprecations the tests trigger on purpose, reported on core 11.5 and later.
+# CI appends core's own .deprecation-ignore.txt to this file.
+# See https://www.drupal.org/node/3285162 for the format.
+
+# TwigValidatorRuleFilterTest feeds deprecated Twig to the validator: the
+# "deprecate" data set uses spaceless, the "clean_id" one "-5 | clean_id".
+%Since twig/twig 3\.12: Twig Filter "spaceless" is deprecated in __string_template__%
+%Since twig/twig 3\.21: As the "\|" infix operator will change its precedence in the next major version, add explicit parentheses to avoid behavior change in "__string_template__%
