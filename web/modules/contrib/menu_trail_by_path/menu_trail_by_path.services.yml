@@ -1,0 +1,5 @@
+
+services:
+  Drupal\menu_trail_by_path\Hook\MenuTrailByPathHooks:
+    class: Drupal\menu_trail_by_path\Hook\MenuTrailByPathHooks
+    autowire: true
